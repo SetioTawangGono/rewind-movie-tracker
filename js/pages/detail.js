@@ -111,7 +111,14 @@ export async function initDetail(main, redirect) {
       <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
     <div class="detail">
-      <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+      <div class="detail__side">
+        <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+        <div class="detail__rating-big">
+          <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
+          <span class="detail__rating-big-label">dari 10 · rating kamu</span>
+        </div>
+        <section id="availability" class="detail__avail"></section>
+      </div>
       <div class="stack">
         <h1>${name}</h1>
         <div class="detail__meta">${year}${type}${genres}</div>
@@ -158,8 +165,6 @@ export async function initDetail(main, redirect) {
             : ''
         }
 
-        <section id="availability" class="stack"></section>
-
         <div class="row">
           <button class="btn" id="save" type="button">Simpan</button>
           <button class="btn btn--danger" id="delete" type="button">Hapus</button>
@@ -182,6 +187,8 @@ export async function initDetail(main, redirect) {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.rating) === rating));
     });
     main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
+    const big = main.querySelector('#rating-big-value');
+    if (big) big.textContent = rating == null ? '–' : String(rating);
   }
 
   main.querySelectorAll('[data-rating]').forEach((btn) => {

@@ -9,6 +9,13 @@ const STATUS_LABEL = {
   dihentikan: 'Dihentikan',
 };
 
+const STATUS_CLASS = {
+  mau_ditonton: 'chip--plan',
+  sedang_ditonton: 'chip--watching',
+  selesai: 'chip--done',
+  dihentikan: 'chip--dropped',
+};
+
 function card(t) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
@@ -21,7 +28,7 @@ function card(t) {
     <div class="poster-card__body">
       <div class="poster-card__title">${name}</div>
       <div class="poster-card__meta"><span>${year}</span><span>${rating}</span></div>
-      <span class="chip">${escapeHtml(status)}</span>
+      <span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span>
       ${progress ? `<div class="muted">${escapeHtml(progress)}</div>` : ''}
     </div>
   </a>`;
