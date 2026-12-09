@@ -50,6 +50,20 @@ function latestTable(ts) {
  * @param {(url: string) => void} [redirect]
  */
 export async function initDashboard(main, redirect) {
+  main.innerHTML = `
+    <div class="page-head"><h1>Dashboard</h1></div>
+    <div class="stack">
+      <div class="loading" role="status"><span class="spinner"></span>Memuat dashboard…</div>
+      <div class="stats">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+      <div class="skeleton"></div>
+    </div>
+  `;
+
   let titles;
   let profile;
   try {

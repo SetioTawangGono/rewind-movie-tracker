@@ -1,5 +1,6 @@
 import { listTitles } from '../titles.js';
 import { filterTitles } from '../logic/filters.js';
+import { genreLabel } from '../logic/genres.js';
 import { gridHtml } from '../ui/grid.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
@@ -50,6 +51,7 @@ export async function initKoleksi(main, redirect) {
   `;
 
   const grid = main.querySelector('#grid');
+  grid.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat koleksi…</div>';
   const q = main.querySelector('#q');
   const status = main.querySelector('#status');
   const genre = main.querySelector('#genre');
@@ -67,7 +69,7 @@ export async function initKoleksi(main, redirect) {
 
   const genres = [...new Set(titles.flatMap((t) => t.genres ?? []))].sort();
   const years = [...new Set(titles.map((t) => t.year).filter((y) => y != null))].sort((a, b) => b - a);
-  genre.insertAdjacentHTML('beforeend', genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join(''));
+  genre.insertAdjacentHTML('beforeend', genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(genreLabel(g))}</option>`).join(''));
   tahun.insertAdjacentHTML('beforeend', years.map((y) => `<option value="${y}">${y}</option>`).join(''));
 
   function readFilters() {

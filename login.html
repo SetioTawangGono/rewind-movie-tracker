@@ -73,33 +73,59 @@
     tabDaftar.addEventListener('click', () => setMode('daftar'));
     setMode(mode);
 
+    const ERROR_MESSAGES = {
+      invalid_credentials: 'Email atau kata sandi salah.',
+      email_not_confirmed: 'Email belum dikonfirmasi. Buka kotak masuk email, klik tautan konfirmasi, lalu masuk.',
+      user_already_exists: 'Email sudah terdaftar. Coba masuk.',
+      weak_password: 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.',
+      validation_failed: 'Periksa lagi email dan kata sandimu, lalu coba lagi.',
+      over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+    };
+
+    function showError(text) {
+      errorEl.textContent = text;
+      errorEl.hidden = false;
+    }
+
     document.getElementById('auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       errorEl.hidden = true;
       const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
+
+      if (!email) {
+        showError('Email wajib diisi.');
+        document.getElementById('email').focus();
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showError('Format email tidak valid. Contoh: nama@email.com');
+        document.getElementById('email').focus();
+        return;
+      }
+      if (!password) {
+        showError('Kata sandi wajib diisi.');
+        document.getElementById('password').focus();
+        return;
+      }
+      if (password.length < 6) {
+        showError('Kata sandi minimal 6 karakter.');
+        document.getElementById('password').focus();
+        return;
+      }
+
       submit.disabled = true;
       const result = mode === 'masuk' ? await signIn(email, password) : await signUp(email, password);
       submit.disabled = false;
 
       if (result.error) {
-        if (result.code === 'invalid_credentials') {
-          errorEl.textContent = 'Email atau kata sandi salah.';
-        } else if (result.code === 'email_not_confirmed') {
-          errorEl.textContent = 'Email belum dikonfirmasi. Buka kotak masuk email, klik tautan konfirmasi, lalu masuk.';
-        } else if (result.code === 'user_already_exists') {
-          errorEl.textContent = 'Email sudah terdaftar. Coba masuk.';
-        } else {
-          errorEl.textContent = `Gagal: ${result.error}`;
-        }
-        errorEl.hidden = false;
+        showError(ERROR_MESSAGES[result.code] ?? 'Terjadi kesalahan saat memproses permintaan. Coba lagi.');
         return;
       }
 
       if (result.needsConfirm) {
         setMode('masuk');
-        errorEl.textContent = 'Akun dibuat. Cek email untuk konfirmasi, lalu masuk.';
-        errorEl.hidden = false;
+        showError('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
         return;
       }
 

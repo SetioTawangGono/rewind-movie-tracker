@@ -4,6 +4,7 @@ import { supabase } from '../supabase.js';
 import { ensureAvailability } from '../availability.js';
 import { applyStatusChange } from '../logic/status.js';
 import { posterSrc } from '../logic/poster.js';
+import { genreLabel } from '../logic/genres.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
 
@@ -66,6 +67,8 @@ function renderAvailability(el, availability, country, updatedAt) {
 export async function initDetail(main, redirect) {
   const id = new URLSearchParams(location.search).get('id');
 
+  main.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat detail…</div>';
+
   let t;
   try {
     t = id ? await getTitle(id) : null;
@@ -98,7 +101,7 @@ export async function initDetail(main, redirect) {
   const name = escapeHtml(t.title);
   const year = t.year == null ? '' : `<span>${t.year}</span>`;
   const type = `<span class="chip chip--accent">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
-  const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(g)}</span>`).join('');
+  const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(genreLabel(g))}</span>`).join('');
   const overview = t.overview
     ? `<p>${escapeHtml(t.overview)}</p>`
     : '<p class="muted">Tanpa sinopsis</p>';
@@ -251,11 +254,14 @@ export async function initDetail(main, redirect) {
   if (t.tmdb_id == null) {
     availabilityEl.hidden = true;
   } else {
+    availabilityEl.innerHTML = `
+      <h2>Tersedia di ${escapeHtml(countryName(country))}</h2>
+      <div class="loading" role="status"><span class="spinner"></span>Memeriksa ketersediaan…</div>`;
     const cached = t.availability;
     const result = await ensureAvailability(
       t,
       country,
-      (functionName, body) => supabase.functions.invoke(functionName, body),
+      (functionName, body) => supabase.functions.invoke(functionName, { body }),
       new Date(),
       (titleId, patch) => updateTitle(titleId, patch)
     );

@@ -122,6 +122,7 @@ export function initTambah(main, redirect) {
       msg.innerHTML = '';
       return;
     }
+    results.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Mencari…</div>';
     const { results: found, error } = await runSearch(invoke, query);
     if (mine !== seq) return;
     if (error === 'unauthorized') {

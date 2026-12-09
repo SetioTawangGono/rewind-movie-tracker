@@ -16,6 +16,8 @@
     .landing__hero h1 { font-size: 44px; margin-bottom: 12px; }
     .landing__hero p { color: var(--text-muted); margin-bottom: 28px; }
     .landing__preview { background: var(--surface); border-radius: var(--radius-lg); padding: 24px; margin: 40px 0; }
+    .landing__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 640px) { .landing__stats { grid-template-columns: 1fr; } }
     .landing__features { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-bottom: 40px; }
     .landing__footer { text-align: center; color: var(--text-muted); font-size: 13px; padding: 32px 0; }
     @media (max-width: 800px) { .landing__features { grid-template-columns: 1fr; } .landing__hero h1 { font-size: 32px; } }
@@ -44,7 +46,7 @@
     </section>
 
     <div class="landing__preview card card--raised">
-      <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stats landing__stats">
         <div class="stat card"><div class="stat__label">Total judul</div><div class="stat__value">48</div></div>
         <div class="stat card"><div class="stat__label">Selesai</div><div class="stat__value">31</div></div>
         <div class="stat card"><div class="stat__label">Sedang ditonton</div><div class="stat__value">4</div></div>
