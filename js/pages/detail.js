@@ -21,8 +21,9 @@ const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 function options(values, selected) {
   return values
-    .map(([value, label]) =>
-      `<option value="${value}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
+    .map(
+      ([value, label]) =>
+        `<option value="${value}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
     )
     .join('');
 }
@@ -36,6 +37,7 @@ function countryName(code) {
 }
 
 /**
+ * Panel "Tersedia di {negara}": putih solid, teks hitam.
  * @param {HTMLElement} el
  * @param {import('../types.js').Availability|null} availability
  * @param {string} country
@@ -45,16 +47,16 @@ function renderAvailability(el, availability, country, updatedAt) {
   const heading = `<h2>Tersedia di ${escapeHtml(countryName(country))}</h2>`;
   const platforms = availability?.platforms ?? [];
   const body = platforms.length
-    ? `<div class="row detail__platforms">${platforms
+    ? `<ul class="avail-list">${platforms
         .map(
           (p) =>
-            `<span class="chip chip--accent">${escapeHtml(p.name)} · ${escapeHtml(
+            `<li class="avail-item"><span class="avail-name">${escapeHtml(p.name)}</span><span class="mono avail-kind">${escapeHtml(
               KIND_LABEL[p.kind] ?? p.kind
-            )}</span>`
+            )}</span></li>`
         )
-        .join('')}</div>`
+        .join('')}</ul>`
     : '<p class="muted">Belum ada info ketersediaan</p>';
-  const updated = updatedAt ? '<p class="muted">Diperbarui hari ini</p>' : '';
+  const updated = updatedAt ? '<p class="mono avail-updated">Diperbarui hari ini</p>' : '';
 
   el.innerHTML = heading + body + updated;
 }
@@ -99,23 +101,30 @@ export async function initDetail(main, redirect) {
   }
 
   const name = escapeHtml(t.title);
+  const poster = escapeHtml(posterSrc(t));
   const year = t.year == null ? '' : `<span>${t.year}</span>`;
-  const type = `<span class="chip chip--accent">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
-  const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(genreLabel(g))}</span>`).join('');
+  const type = `<span class="meta-tag">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
+  const genres = (t.genres ?? []).map((g) => `<span class="meta-tag">${escapeHtml(genreLabel(g))}</span>`).join('');
   const overview = t.overview
     ? `<p>${escapeHtml(t.overview)}</p>`
     : '<p class="muted">Tanpa sinopsis</p>';
 
   main.innerHTML = `
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"><span class="scroll-progress__fill" id="scroll-progress-fill"></span></div>
+    <div class="backdrop" aria-hidden="true">
+      <img class="backdrop__img" src="${poster}" alt="">
+      <span class="backdrop__overlay"></span>
+      <span class="backdrop__grain"></span>
+    </div>
     <div class="page-head">
       <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
     <div class="detail">
       <div class="detail__side">
-        <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+        <img class="detail__poster" src="${poster}" alt="${name}">
         <div class="detail__rating-big">
           <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
-          <span class="detail__rating-big-label">dari 10 · rating kamu</span>
+          <span class="detail__rating-big-label mono">dari 10 · rating kamu</span>
         </div>
         <section id="availability" class="detail__avail"></section>
       </div>
@@ -167,7 +176,7 @@ export async function initDetail(main, redirect) {
 
         <div class="row">
           <button class="btn" id="save" type="button">Simpan</button>
-          <button class="btn btn--danger" id="delete" type="button">Hapus</button>
+          <button class="btn btn--ghost" id="delete" type="button">Hapus</button>
           <span class="toast" id="toast" role="status" aria-live="polite" hidden></span>
         </div>
       </div>
@@ -256,6 +265,25 @@ export async function initDetail(main, redirect) {
       showToast('Gagal menghapus', true);
     }
   });
+
+  // Garis progres scroll putih vertikal (kiri). Hormati reduced-motion.
+  const bar = main.querySelector('#scroll-progress-fill');
+  if (bar) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const update = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      const pct = max > 0 ? (doc.scrollTop / max) * 100 : 0;
+      bar.style.height = `${pct}%`;
+    };
+    if (reduce) {
+      bar.style.height = '0%';
+    } else {
+      update();
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update, { passive: true });
+    }
+  }
 
   const availabilityEl = main.querySelector('#availability');
   if (t.tmdb_id == null) {

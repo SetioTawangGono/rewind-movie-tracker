@@ -11,24 +11,70 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
+    .app__main { position: relative; }
+
+    /* Tombol detail: netral/putih, jangan warisi amber global */
+    .app__main .btn { background: var(--white); color: var(--ink); font-family: var(--font-heading); font-weight: 700; border-radius: var(--radius); }
+    .app__main .btn:hover { filter: none; opacity: 0.9; }
+    .app__main .btn--ghost { background: transparent; color: var(--paper); border: 1px solid var(--line); }
+
+    /* Garis progres scroll putih vertikal di kiri */
+    .scroll-progress { position: fixed; left: 0; top: 0; width: 2px; height: 100%; background: transparent; z-index: 40; }
+    .scroll-progress__fill { display: block; width: 100%; height: 0; background: var(--white); }
+
+    /* Backdrop full color + overlay hitam solid 55% + grain */
+    .backdrop { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
+    .backdrop__img { width: 100%; height: 420px; object-fit: cover; object-position: center 20%; filter: saturate(1.05); }
+    .backdrop__overlay { position: absolute; inset: 0; background: rgba(10, 10, 10, 0.55); }
+    .backdrop__grain {
+      position: absolute; inset: 0; opacity: 0.06; mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .app__main > .page-head, .app__main > .detail { position: relative; z-index: 1; }
+
     .detail {
       display: grid; grid-template-columns: minmax(220px, 320px) 1fr;
       gap: var(--space); align-items: start;
-      background: linear-gradient(165deg, color-mix(in srgb, var(--c-500) 26%, transparent), transparent 62%);
-      border-radius: var(--radius-lg);
-      padding: clamp(12px, 3vw, 28px);
+      padding: clamp(12px, 3vw, 28px) 0;
     }
     .detail__poster {
       aspect-ratio: 2/3; width: 100%; object-fit: cover;
-      border-radius: var(--radius-lg); background: var(--c-500);
+      border-radius: var(--radius-poster); background: var(--coal); border: 1px solid var(--line);
     }
-    .detail__meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .detail__meta { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+    .meta-tag {
+      font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px;
+      color: var(--grey-300); border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 8px;
+    }
     .detail__progress { align-items: flex-end; }
     .detail__progress .field { flex: 1; }
-    .detail__platforms { flex-wrap: wrap; }
+
+    /* Rating besar putih */
+    .detail__rating-big { margin-top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
+    .detail__rating-big-value { font-family: var(--font-heading); font-weight: 900; font-size: 64px; line-height: 1; color: var(--white); }
+    .detail__rating-big-label { color: var(--grey-400); }
+
+    /* Panel Tersedia di Indonesia: putih solid, teks hitam */
+    .detail__avail {
+      margin-top: var(--sp-5); background: var(--white); color: var(--ink);
+      border-radius: var(--radius); padding: var(--sp-5);
+    }
+    .detail__avail h2 { font-size: 18px; margin: 0 0 var(--sp-4); color: var(--ink); }
+    .detail__avail .muted { color: var(--grey-600); }
+    .avail-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(10, 10, 10, 0.12); }
+    .avail-item { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid rgba(10, 10, 10, 0.12); }
+    .avail-name { font-weight: 600; }
+    .avail-kind { color: var(--grey-600); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+    .avail-updated { color: var(--grey-600); margin: var(--sp-3) 0 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scroll-progress { display: none; }
+    }
     @media (max-width: 720px) {
       .detail { grid-template-columns: 1fr; }
       .detail__poster { max-width: 320px; width: 100%; }
+      .backdrop__img { height: 300px; }
     }
   </style>
 </head>
