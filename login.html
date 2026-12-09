@@ -11,59 +11,103 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .auth-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; position: relative; overflow: hidden; padding: 24px 16px; }
-    .auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; position: relative; z-index: 1; }
-    .auth-brand svg { width: 28px; height: 28px; }
-    .auth-card { width: 100%; max-width: 420px; position: relative; z-index: 1; }
-    .auth-card h1 { font-size: 28px; }
-    .auth-collage { position: absolute; inset: 0; pointer-events: none; }
-    .auth-collage__tile { position: absolute; width: 92px; aspect-ratio: 2/3; border-radius: 10px; opacity: 0.5; box-shadow: var(--shadow); }
-    .auth-collage__tile:nth-child(1) { left: 6%; top: 10%; transform: rotate(-10deg); background: linear-gradient(160deg, var(--c-500), var(--c-700)); }
-    .auth-collage__tile:nth-child(2) { right: 7%; top: 16%; transform: rotate(9deg); background: linear-gradient(160deg, var(--c-300), var(--c-500)); }
-    .auth-collage__tile:nth-child(3) { left: 11%; bottom: 9%; transform: rotate(7deg); background: linear-gradient(160deg, #B23B3B, var(--c-900)); }
-    .auth-collage__tile:nth-child(4) { right: 12%; bottom: 12%; transform: rotate(-8deg); background: linear-gradient(160deg, var(--c-100), var(--c-300)); }
-    .auth-collage__tile:nth-child(5) { left: 44%; top: 3%; transform: rotate(5deg); background: linear-gradient(160deg, var(--c-700), var(--c-900)); }
+    .auth { display: grid; grid-template-columns: 1.1fr 0.9fr; min-height: 100vh; }
+
+    /* Kiri: hitam, wordmark besar + poster full color */
+    .auth__aside {
+      position: relative; overflow: hidden; background: var(--ink);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: var(--sp-7); border-right: 1px solid var(--line);
+    }
+    .auth__brand { display: flex; align-items: center; gap: var(--sp-3); font-family: var(--font-heading); font-weight: 900; font-size: 22px; z-index: 1; }
+    .auth__brand svg { width: 30px; height: 30px; }
+    .auth__wordmark { font-family: var(--font-heading); font-weight: 900; font-size: 96px; line-height: 0.9; letter-spacing: -0.03em; margin: 0; z-index: 1; }
+    .auth__tagline { color: var(--grey-400); max-width: 30ch; z-index: 1; }
+    .auth__posters { position: absolute; right: -40px; bottom: -30px; display: flex; gap: var(--sp-4); opacity: 0.9; }
+    .auth__poster { width: 150px; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius-poster); border: 1px solid var(--line); }
+    .auth__poster:nth-child(2) { transform: translateY(40px); }
+
+    /* Kanan: form underline + tombol putih solid */
+    .auth__panel { display: flex; align-items: center; justify-content: center; padding: var(--sp-7); }
+    .auth__form-wrap { width: 100%; max-width: 400px; }
+
+    /* Tab: garis bawah amber saat aktif */
+    .auth__tabs { display: flex; gap: var(--sp-6); border-bottom: 1px solid var(--line); margin-bottom: var(--sp-6); }
+    .auth-tab {
+      appearance: none; background: none; border: 0; cursor: pointer;
+      padding: var(--sp-3) 0; margin-bottom: -1px; min-height: 44px;
+      font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px;
+      color: var(--grey-400); border-bottom: 2px solid transparent;
+    }
+    .auth-tab:hover { color: var(--paper); }
+    .auth-tab[aria-selected="true"] { color: var(--paper); border-bottom-color: var(--accent); }
+
+    #auth-title { margin: 0 0 var(--sp-6); }
+
+    /* Input underline */
+    .auth__panel .input { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; }
+    .auth__panel .input:focus { border-bottom-color: var(--grey-300); outline: none; }
+
+    /* Tombol putih solid teks hitam (jangan warisi amber global) */
+    .auth__panel .btn { width: 100%; background: var(--white); color: var(--ink); font-family: var(--font-heading); font-weight: 700; border-radius: var(--radius); }
+    .auth__panel .btn:hover { filter: none; opacity: 0.9; }
+
+    @media (max-width: 900px) {
+      .auth { grid-template-columns: 1fr; }
+      .auth__aside { min-height: 240px; padding: var(--sp-6); }
+      .auth__wordmark { font-size: 56px; }
+      .auth__posters { right: -20px; bottom: -60px; }
+      .auth__poster { width: 110px; }
+      .auth__panel { padding: var(--sp-6) var(--sp-5); }
+    }
     @media (max-width: 640px) {
-      .auth-collage__tile { width: 64px; opacity: 0.35; }
-      .auth-collage__tile:nth-child(5) { display: none; }
+      .auth__aside { min-height: 200px; }
+      .auth__wordmark { font-size: 44px; }
+      .auth__tagline { display: none; }
+      .auth__poster:last-child { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="auth-wrap">
-    <div class="auth-collage" aria-hidden="true">
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-    </div>
-    <div class="auth-brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 18v-6h6"/></svg>
-      <span>Rewind</span>
-    </div>
-
-    <div class="auth-card card card--raised">
-      <div class="segment" role="tablist" style="display:flex;width:100%;margin-bottom:20px">
-        <button class="segment__item" id="tab-masuk" type="button" role="tab" aria-selected="true" style="flex:1">Masuk</button>
-        <button class="segment__item" id="tab-daftar" type="button" role="tab" aria-selected="false" style="flex:1">Daftar</button>
+  <div class="auth">
+    <aside class="auth__aside">
+      <div class="auth__brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 18v-6h6"/></svg>
+        <span>Rewind</span>
       </div>
+      <div>
+        <p class="auth__wordmark">Catat semua<br>yang kamu<br>tonton.</p>
+        <p class="auth__tagline mono" style="margin-top: var(--sp-5)">Film · series · progres · tempat nonton</p>
+      </div>
+      <div class="auth__posters" aria-hidden="true">
+        <img class="auth__poster" src="img/poster-2.svg" alt="" loading="lazy">
+        <img class="auth__poster" src="img/poster-1.svg" alt="" loading="lazy">
+      </div>
+    </aside>
 
-      <h1 id="auth-title">Masuk</h1>
+    <main class="auth__panel">
+      <div class="auth__form-wrap">
+        <div class="auth__tabs">
+          <button class="auth-tab" id="tab-masuk" type="button" role="tab" aria-selected="true">Masuk</button>
+          <button class="auth-tab" id="tab-daftar" type="button" role="tab" aria-selected="false">Daftar</button>
+        </div>
 
-      <form id="auth-form" class="stack" novalidate>
-        <div class="field">
-          <label for="email">Email</label>
-          <input class="input" id="email" type="email" autocomplete="email" required placeholder="nama@email.com">
-        </div>
-        <div class="field">
-          <label for="password">Kata sandi</label>
-          <input class="input" id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
-        </div>
-        <p class="form-error" id="auth-error" role="alert" hidden></p>
-        <button class="btn" id="auth-submit" type="submit">Masuk</button>
-      </form>
-    </div>
+        <h1 id="auth-title">Masuk</h1>
+
+        <form id="auth-form" class="stack" novalidate>
+          <div class="field">
+            <label for="email">Email</label>
+            <input class="input" id="email" type="email" autocomplete="email" required placeholder="nama@email.com">
+          </div>
+          <div class="field">
+            <label for="password">Kata sandi</label>
+            <input class="input" id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+          </div>
+          <p class="form-error" id="auth-error" role="alert" hidden></p>
+          <button class="btn" id="auth-submit" type="submit">Masuk</button>
+        </form>
+      </div>
+    </main>
   </div>
 
   <script type="module">
