@@ -99,6 +99,8 @@ Keputusan berikut konsisten dengan sistem di 3A — tidak membuat arah baru.
 1. **CountUp** diterima **khusus strip statistik landing** saja. Selain dashboard + strip landing, **tidak ada CountUp di tempat lain** (mis. tidak di koleksi/detail/login).
 2. **Grid koleksi:** `minmax(200px)` = aturan **desktop**. Di lebar **360px wajib 2 kolom minimal 140px, tanpa scroll horizontal**. Kalau dua aturan bentrok, **aturan mobile yang menang**.
 3. **Titik status amber berlaku untuk SEMUA status.** Pembeda antar status = **label teks mono-nya**, bukan warna titik. **Dilarang membuat titik warna lain.**
+4. **[UTANG TEKNIS — WAJIB DILUNASI]** Alias jembatan `--c-*` (di `tokens.css`) bersifat **sementara**. Setelah halaman terakhir (**login**) selesai dimigrasi, alias itu **WAJIB dihapus dari `tokens.css` sebelum Fase 3**. Laporan akhir Fase 2 **harus membuktikan `grep` pemakaian `--c-` di seluruh CSS sudah bersih** (0 hasil).
+5. **[PENGECUALIAN RESMI — A11Y]** **Focus ring amber** (`:focus-visible { outline: 2px solid var(--accent) }`) diterima sebagai **pengecualian fungsional aksesibilitas**, **bukan** tempat amber dekoratif baru. Audit anti-slop Fase 3 **tidak menghitungnya sebagai pelanggaran**. Amber focus ring **tidak boleh melebar** ke outline/hover lain.
 
 ---
 
