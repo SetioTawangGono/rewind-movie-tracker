@@ -1,41 +1,71 @@
-/* Palet Rewind. Gelap bawaan; terang via [data-theme='light']. */
+/* ============================================================
+   Rewind — token desain. WARNA BEBAS TERKENDALI.
+   Kerangka UI: netral hitam/abu/putih. Poster/backdrop film: full color.
+   Palet lama (dark green/sage/cream) DIBATALKAN TOTAL.
+   Satu kerangka saja (tanpa mode terang terpisah).
+   ============================================================ */
 :root {
-  --c-900: #0F2A1D;
-  --c-700: #375534;
-  --c-500: #6B9071;
-  --c-300: #AEC3B0;
-  --c-100: #E3EED4;
+  /* --- Palet netral (kerangka UI) --- */
+  --ink: #0A0A0A;
+  --coal: #131315;
+  --panel: #1A1A1C;
+  --line: #26262A;
+  --grey-600: #3A3A3E;
+  --grey-400: #6E6E73;
+  --grey-300: #A1A1A6;
+  --paper: #F5F5F4;
+  --white: #FFFFFF;
+  --paper-bg: #FAFAF8;   /* hemat */
 
-  /* Peran semantik (tema gelap) */
-  --bg: var(--c-900);
-  --surface: var(--c-700);
-  --surface-raised: color-mix(in srgb, var(--c-700) 82%, #fff);
-  --border: color-mix(in srgb, var(--c-300) 28%, transparent);
-  --text: var(--c-100);
-  --text-muted: var(--c-300);
-  --accent: var(--c-100);
-  --accent-text: var(--c-900);
-  --chip: color-mix(in srgb, var(--c-500) 45%, transparent);
-  --danger: #E88A8A;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  /* --- Aksen tunggal: amber. HANYA di 4 tempat (nomor urut katalog,
+     garis bawah menu/tab aktif, titik status, isi progress bar). --- */
+  --accent: #EAB308;
 
-  --radius: 12px;
-  --radius-lg: 20px;
-  --gap: 16px;
-  --space: 24px;
+  /* --- Peran semantik (dipetakan dari palet baru) --- */
+  --bg: var(--ink);
+  --surface: var(--panel);
+  --surface-raised: var(--coal);
+  --border: var(--line);
+  --text: var(--paper);
+  --text-muted: var(--grey-300);
+  --accent-text: var(--ink);       /* teks di atas amber */
+  --chip: var(--coal);
+  --danger: #D9534F;
+
+  /* --- Radius: poster 4px, tombol/label 2px --- */
+  --radius: 2px;
+  --radius-poster: 4px;
+  --radius-lg: 4px;   /* nama lama dipertahankan agar komponen lama tidak pecah */
+
+  /* --- Skala spacing (basis 4px) --- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  /* --- Nama spacing lama (dipetakan ke skala baru) --- */
+  --gap: var(--sp-4);
+  --space: var(--sp-5);
   --sidebar-w: 260px;
-}
 
-[data-theme='light'] {
-  --bg: var(--c-100);
-  --surface: #FFFFFF;
-  --surface-raised: var(--c-100);
-  --border: color-mix(in srgb, var(--c-700) 22%, transparent);
-  --text: var(--c-900);
-  --text-muted: var(--c-700);
-  --accent: var(--c-700);
-  --accent-text: var(--c-100);
-  --chip: color-mix(in srgb, var(--c-500) 35%, transparent);
-  --danger: #B23B3B;
-  --shadow: 0 8px 24px rgba(15, 42, 29, 0.10);
+  /* --- Shadow minim --- */
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+
+  /* --- Tipografi --- */
+  --font-heading: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* --- Alias variabel lama → token baru (agar komponen yang belum
+     dimigrasi tetap tampil netral, tidak lagi sage/cream) --- */
+  --c-900: var(--ink);
+  --c-700: var(--grey-600);
+  --c-500: var(--grey-400);
+  --c-300: var(--grey-300);
+  --c-100: var(--paper);
 }
