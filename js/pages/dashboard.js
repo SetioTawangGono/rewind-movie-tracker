@@ -1,9 +1,9 @@
 import { listTitles } from '../titles.js';
 import { getProfile } from '../profile.js';
 import { summarize } from '../logic/stats.js';
-import { isContinueWatching } from '../logic/progress.js';
+import { isContinueWatching, formatProgress } from '../logic/progress.js';
+import { posterSrc } from '../logic/poster.js';
 import { filterTitles } from '../logic/filters.js';
-import { gridHtml } from '../ui/grid.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
 
@@ -13,6 +13,33 @@ const STATUS_LABEL = {
   selesai: 'Selesai',
   dihentikan: 'Dihentikan',
 };
+
+const STATUS_CLASS = {
+  mau_ditonton: 'chip--plan',
+  sedang_ditonton: 'chip--watching',
+  selesai: 'chip--done',
+  dihentikan: 'chip--dropped',
+};
+
+function continueCard(t) {
+  const name = escapeHtml(t.title);
+  const progress = formatProgress(t);
+  return `<a class="continue-card" href="detail.html?id=${escapeHtml(t.id)}">
+    <img class="continue-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
+    <span class="continue-card__body">
+      <span class="continue-card__title">${name}</span>
+      <span class="continue-card__meta">
+        <span class="chip chip--watching">${escapeHtml(STATUS_LABEL[t.status] ?? t.status)}</span>
+        ${progress ? `<span>${escapeHtml(progress)}</span>` : ''}
+      </span>
+    </span>
+    <span class="btn">Lanjut</span>
+  </a>`;
+}
+
+function continueHtml(ts) {
+  return `<div class="continue-list">${ts.map(continueCard).join('')}</div>`;
+}
 
 function stat(label, value) {
   return `<div class="stat"><div class="stat__label">${label}</div><div class="stat__value">${value}</div></div>`;
@@ -32,7 +59,7 @@ function latestTable(ts) {
       return `<tr>
         <td>${escapeHtml(t.title)}</td>
         <td><span class="chip">${escapeHtml(type)}</span></td>
-        <td><span class="chip">${escapeHtml(status)}</span></td>
+        <td><span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span></td>
         <td class="muted">${date}</td>
       </tr>`;
     })
@@ -79,12 +106,15 @@ export async function initDashboard(main, redirect) {
   const name = escapeHtml(profile?.display_name || 'Kamu');
 
   const continueWatching = titles.filter(isContinueWatching);
+  const summary = titles.length
+    ? `<p class="summary-line">Kamu sedang menonton <strong>${byStatus.sedang_ditonton} judul</strong> · <strong>${byStatus.selesai} selesai</strong> · <strong>${byStatus.mau_ditonton} di rencana</strong></p>`
+    : '';
   const body = titles.length
     ? `<section>
         <h2>Lanjut nonton</h2>
         ${
           continueWatching.length
-            ? gridHtml(continueWatching)
+            ? continueHtml(continueWatching)
             : '<p class="muted">Belum ada yang sedang ditonton</p>'
         }
       </section>
@@ -103,6 +133,7 @@ export async function initDashboard(main, redirect) {
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">
+      ${summary}
       <div class="stats">
         ${stat('Total judul', titles.length)}
         ${stat('Selesai', byStatus.selesai)}

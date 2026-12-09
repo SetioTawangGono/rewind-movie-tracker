@@ -61,13 +61,20 @@
 .chip--accent { background: var(--c-300); color: var(--c-900); border-color: transparent; }
 [data-theme='light'] .chip--accent { background: var(--c-700); color: var(--c-100); }
 
+/* --- Chip status berwarna (sage = sedang, krem = rencana, bata = selesai) --- */
+.chip--watching { background: var(--c-500); color: var(--c-900); border-color: transparent; font-weight: 600; }
+.chip--plan { background: var(--c-100); color: var(--c-900); border-color: color-mix(in srgb, var(--c-500) 55%, transparent); font-weight: 600; }
+.chip--done { background: #B23B3B; color: var(--c-100); border-color: transparent; font-weight: 600; }
+.chip--dropped { background: transparent; color: var(--text-muted); }
+
 /* --- Grid poster --- */
 .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--gap); }
 .poster-card {
   display: block; background: var(--surface); border-radius: var(--radius-lg);
   overflow: hidden; text-decoration: none; color: var(--text);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
-.poster-card:hover { filter: brightness(1.06); }
+.poster-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); filter: brightness(1.06); }
 .poster-card__img { aspect-ratio: 2/3; width: 100%; object-fit: cover; background: var(--c-500); }
 .poster-card__body { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .poster-card__title { font-weight: 600; }
@@ -115,6 +122,48 @@
 .table th { text-align: left; color: var(--text-muted); font-weight: 500; padding: 12px 16px; }
 .table td { padding: 12px 16px; border-top: 1px solid var(--border); }
 
+/* --- Ringkasan personal (dashboard) --- */
+.summary-line { color: var(--text-muted); margin: 0; }
+.summary-line strong { color: var(--text); }
+
+/* --- Kartu horizontal "Lanjut nonton" (dashboard) --- */
+.continue-list { display: flex; flex-direction: column; gap: 12px; }
+.continue-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--surface); border-radius: var(--radius-lg); padding: 12px 14px;
+  text-decoration: none; color: var(--text);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.continue-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.continue-card__img { width: 54px; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; background: var(--c-500); flex-shrink: 0; }
+.continue-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.continue-card__title { font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continue-card__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); font-size: 13px; }
+.continue-card .btn { flex-shrink: 0; min-height: 40px; padding: 10px 16px; }
+
+/* --- Chip filter status berbentuk pil (koleksi) --- */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-chip {
+  min-height: 40px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-muted); cursor: pointer; font-weight: 500;
+}
+.filter-chip:hover { color: var(--text); border-color: var(--c-500); }
+.filter-chip[aria-pressed='true'] { background: var(--chip); color: var(--text); border-color: transparent; font-weight: 600; }
+.filter-chip[data-status='sedang_ditonton'][aria-pressed='true'] { background: var(--c-500); color: var(--c-900); }
+.filter-chip[data-status='mau_ditonton'][aria-pressed='true'] { background: var(--c-100); color: var(--c-900); }
+.filter-chip[data-status='selesai'][aria-pressed='true'] { background: #B23B3B; color: var(--c-100); }
+
+/* --- Detail: kolom poster, rating besar, blok ketersediaan --- */
+.detail__side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.detail__rating-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.detail__rating-big-value { font-size: 44px; font-weight: 700; line-height: 1; }
+.detail__rating-big-label { color: var(--text-muted); font-size: 14px; }
+.detail__avail { background: var(--surface); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.detail__avail[hidden] { display: none; }
+.detail__avail h2 { margin-bottom: 0; font-size: 18px; }
+.detail__avail .loading { padding: 0; }
+
 /* --- Indikator memuat --- */
 .loading { display: flex; align-items: center; gap: 12px; color: var(--text-muted); padding: 24px 0; }
 .spinner {
@@ -128,6 +177,8 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2.4s; }
   .skeleton { animation: none; }
+  .poster-card, .continue-card { transition: none; }
+  .poster-card:hover, .continue-card:hover { transform: none; }
 }
 
 /* --- Responsif (taruh paling akhir agar menimpa aturan dasar) --- */
@@ -157,5 +208,10 @@
 @media (max-width: 480px) {
   .stats { grid-template-columns: 1fr; }
   .segment__item { padding: 8px 14px; }
+  .continue-card { gap: 10px; padding: 10px 12px; }
+  .continue-card__img { width: 44px; }
+  .continue-card .btn { padding: 8px 12px; }
+  .detail__rating-big-value { font-size: 36px; }
+  .detail__avail { padding: 16px; }
 }
 
