@@ -8,15 +8,33 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .auth-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
-    .auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+    .auth-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; position: relative; overflow: hidden; padding: 24px 16px; }
+    .auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; position: relative; z-index: 1; }
     .auth-brand svg { width: 28px; height: 28px; }
-    .auth-card { width: 100%; max-width: 420px; }
+    .auth-card { width: 100%; max-width: 420px; position: relative; z-index: 1; }
     .auth-card h1 { font-size: 28px; }
+    .auth-collage { position: absolute; inset: 0; pointer-events: none; }
+    .auth-collage__tile { position: absolute; width: 92px; aspect-ratio: 2/3; border-radius: 10px; opacity: 0.5; box-shadow: var(--shadow); }
+    .auth-collage__tile:nth-child(1) { left: 6%; top: 10%; transform: rotate(-10deg); background: linear-gradient(160deg, var(--c-500), var(--c-700)); }
+    .auth-collage__tile:nth-child(2) { right: 7%; top: 16%; transform: rotate(9deg); background: linear-gradient(160deg, var(--c-300), var(--c-500)); }
+    .auth-collage__tile:nth-child(3) { left: 11%; bottom: 9%; transform: rotate(7deg); background: linear-gradient(160deg, #B23B3B, var(--c-900)); }
+    .auth-collage__tile:nth-child(4) { right: 12%; bottom: 12%; transform: rotate(-8deg); background: linear-gradient(160deg, var(--c-100), var(--c-300)); }
+    .auth-collage__tile:nth-child(5) { left: 44%; top: 3%; transform: rotate(5deg); background: linear-gradient(160deg, var(--c-700), var(--c-900)); }
+    @media (max-width: 640px) {
+      .auth-collage__tile { width: 64px; opacity: 0.35; }
+      .auth-collage__tile:nth-child(5) { display: none; }
+    }
   </style>
 </head>
 <body>
   <div class="auth-wrap">
+    <div class="auth-collage" aria-hidden="true">
+      <div class="auth-collage__tile"></div>
+      <div class="auth-collage__tile"></div>
+      <div class="auth-collage__tile"></div>
+      <div class="auth-collage__tile"></div>
+      <div class="auth-collage__tile"></div>
+    </div>
     <div class="auth-brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 18v-6h6"/></svg>
       <span>Rewind</span>

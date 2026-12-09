@@ -9,18 +9,31 @@
   <link rel="stylesheet" href="css/components.css">
   <style>
     .landing { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-    .landing__top { display: flex; align-items: center; justify-content: space-between; padding: 24px 0; }
+    .landing__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 24px 0; }
     .landing__brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
     .landing__brand svg { width: 28px; height: 28px; }
-    .landing__hero { text-align: center; padding: 64px 0 40px; }
-    .landing__hero h1 { font-size: 44px; margin-bottom: 12px; }
+    .landing__hero { text-align: center; padding: 56px 0 8px; }
+    .landing__hero h1 { font-size: clamp(30px, 6.5vw, 44px); margin-bottom: 12px; }
     .landing__hero p { color: var(--text-muted); margin-bottom: 28px; }
-    .landing__preview { background: var(--surface); border-radius: var(--radius-lg); padding: 24px; margin: 40px 0; }
-    .landing__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @media (max-width: 640px) { .landing__stats { grid-template-columns: 1fr; } }
+    .landing__actions { justify-content: center; flex-wrap: wrap; }
+    .landing__visual { position: relative; margin: 36px 0 44px; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+    .landing__visual img { width: 100%; }
+    .landing__visual::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--c-900) 82%, transparent));
+    }
+    .landing__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 44px; }
     .landing__features { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-bottom: 40px; }
+    .landing__feature-icon { width: 30px; height: 30px; color: var(--c-500); margin-bottom: 10px; }
     .landing__footer { text-align: center; color: var(--text-muted); font-size: 13px; padding: 32px 0; }
-    @media (max-width: 800px) { .landing__features { grid-template-columns: 1fr; } .landing__hero h1 { font-size: 32px; } }
+    @media (max-width: 800px) { .landing__features { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      .landing { padding: 0 16px; }
+      .landing__hero { padding-top: 36px; }
+      .landing__stats { grid-template-columns: 1fr; }
+      .landing__stats .stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+      .landing__stats .stat__value { margin-top: 0; }
+    }
   </style>
 </head>
 <body>
@@ -39,25 +52,38 @@
     <section class="landing__hero">
       <h1>Catat semua yang kamu tonton.</h1>
       <p>Rewind menyimpan film dan series-mu, lengkap dengan poster, progres, dan tempat nonton.</p>
-      <div class="row" style="justify-content:center">
-        <a class="btn" href="login.html#daftar">Mulai gratis</a>
-        <a class="btn btn--ghost" href="login.html">Masuk</a>
+      <div class="row landing__actions">
+        <a class="btn" href="login.html#daftar">Mulai</a>
+        <a class="btn btn--ghost" href="login.html">Lihat demo</a>
+      </div>
+      <div class="landing__visual">
+        <img src="design/03-Dashboard.png" alt="Tampilan dashboard Rewind berisi koleksi dan progres tontonan" loading="lazy">
       </div>
     </section>
-
-    <div class="landing__preview card card--raised">
-      <div class="stats landing__stats">
-        <div class="stat card"><div class="stat__label">Total judul</div><div class="stat__value">48</div></div>
-        <div class="stat card"><div class="stat__label">Selesai</div><div class="stat__value">31</div></div>
-        <div class="stat card"><div class="stat__label">Sedang ditonton</div><div class="stat__value">4</div></div>
-      </div>
-    </div>
 
     <section class="landing__features">
-      <article class="card card--raised"><h3>Koleksi berposter</h3><p class="muted">Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi.</p></article>
-      <article class="card card--raised"><h3>Lanjut nonton</h3><p class="muted">Catat season dan episode agar mudah melanjutkan series-mu.</p></article>
-      <article class="card card--raised"><h3>Tersedia di mana?</h3><p class="muted">Lihat pilihan langganan, sewa, beli, dan gratis di Indonesia.</p></article>
+      <article class="card card--raised">
+        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <h3>Koleksi berposter</h3>
+        <p class="muted">Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi.</p>
+      </article>
+      <article class="card card--raised">
+        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>
+        <h3>Lanjut nonton</h3>
+        <p class="muted">Catat season dan episode agar mudah melanjutkan series-mu.</p>
+      </article>
+      <article class="card card--raised">
+        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+        <h3>Tersedia di Indonesia</h3>
+        <p class="muted">Lihat pilihan langganan, sewa, beli, dan gratis di Indonesia.</p>
+      </article>
     </section>
+
+    <div class="stats landing__stats">
+      <div class="stat card"><div class="stat__label">Total judul</div><div class="stat__value">48</div></div>
+      <div class="stat card"><div class="stat__label">Selesai</div><div class="stat__value">31</div></div>
+      <div class="stat card"><div class="stat__label">Sedang ditonton</div><div class="stat__value">4</div></div>
+    </div>
 
     <footer class="landing__footer">
       Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
