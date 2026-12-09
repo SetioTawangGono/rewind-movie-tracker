@@ -35,10 +35,13 @@ export async function initKoleksi(main, redirect) {
           <button class="segment__item" type="button" data-type="film" aria-pressed="false">Film</button>
           <button class="segment__item" type="button" data-type="series" aria-pressed="false">Series</button>
         </div>
-        <select class="select" id="status" aria-label="Status">
-          <option value="">Status</option>
-          ${options(STATUS_OPTIONS)}
-        </select>
+        <div class="filter-chips" id="status" role="group" aria-label="Status">
+          <button class="filter-chip" type="button" data-status="" aria-pressed="true">Semua</button>
+          ${STATUS_OPTIONS.map(
+            ([value, label]) =>
+              `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="false">${escapeHtml(label)}</button>`
+          ).join('')}
+        </div>
         <select class="select" id="genre" aria-label="Genre"><option value="">Genre</option></select>
         <select class="select" id="tahun" aria-label="Tahun"><option value="">Tahun</option></select>
         <select class="select" id="rating-min" aria-label="Rating minimum">
@@ -53,7 +56,7 @@ export async function initKoleksi(main, redirect) {
   const grid = main.querySelector('#grid');
   grid.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat koleksi…</div>';
   const q = main.querySelector('#q');
-  const status = main.querySelector('#status');
+  const statusChips = main.querySelector('#status');
   const genre = main.querySelector('#genre');
   const tahun = main.querySelector('#tahun');
   const ratingMin = main.querySelector('#rating-min');
@@ -74,10 +77,11 @@ export async function initKoleksi(main, redirect) {
 
   function readFilters() {
     const type = main.querySelector('#type .segment__item[aria-pressed="true"]').dataset.type;
+    const status = statusChips.querySelector('.filter-chip[aria-pressed="true"]').dataset.status;
     return {
       query: q.value.trim(),
       type: type || undefined,
-      status: status.value || undefined,
+      status: status || undefined,
       genre: genre.value || undefined,
       year: tahun.value ? Number(tahun.value) : undefined,
       minRating: ratingMin.value ? Number(ratingMin.value) : undefined,
@@ -97,7 +101,16 @@ export async function initKoleksi(main, redirect) {
     });
   });
 
-  [q, status, genre, tahun, ratingMin].forEach((el) => {
+  statusChips.querySelectorAll('.filter-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      statusChips.querySelectorAll('.filter-chip').forEach((c) => {
+        c.setAttribute('aria-pressed', String(c === chip));
+      });
+      render();
+    });
+  });
+
+  [q, genre, tahun, ratingMin].forEach((el) => {
     el.addEventListener(el === q ? 'input' : 'change', render);
   });
 
