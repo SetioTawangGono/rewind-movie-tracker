@@ -10,8 +10,8 @@
 | Fase | Nama | Status |
 |------|------|--------|
 | 0 | Fondasi | Selesai (terverifikasi) |
-| 1 | Audit + Kunci Spesifikasi | Selesai (menunggu `SETUJUI FASE 1`) |
-| 2 | Eksekusi per halaman | Belum mulai |
+| 1 | Audit + Kunci Spesifikasi | Selesai (disetujui `SETUJUI FASE 1`) |
+| 2 | Eksekusi per halaman | Sedang dikerjakan |
 | 3 | QA mandiri | Belum mulai |
 | 4 | Laporan akhir | Belum mulai |
 
@@ -93,6 +93,12 @@ Keputusan berikut konsisten dengan sistem di 3A — tidak membuat arah baru.
 - Tombol, tautan nav, tab, chip filter, rating pill: **minimal 44px** tinggi (dan 44px lebar untuk kontrol bulat/pill).
 - Jarak antar target sentuh minimal 8px. Nav sidebar item & menu mobile minimal 48px tinggi.
 - Menggantikan nilai lama `.rating-pill` 44px (sudah pas, dipertahankan), `.filter-chip` 40px → **naik ke 44px**, `.continue-card .btn` 40px → **naik ke 44px**.
+
+### 3C. Catatan terkunci saat `SETUJUI FASE 1` (mengikat untuk Fase 2)
+
+1. **CountUp** diterima **khusus strip statistik landing** saja. Selain dashboard + strip landing, **tidak ada CountUp di tempat lain** (mis. tidak di koleksi/detail/login).
+2. **Grid koleksi:** `minmax(200px)` = aturan **desktop**. Di lebar **360px wajib 2 kolom minimal 140px, tanpa scroll horizontal**. Kalau dua aturan bentrok, **aturan mobile yang menang**.
+3. **Titik status amber berlaku untuk SEMUA status.** Pembeda antar status = **label teks mono-nya**, bukan warna titik. **Dilarang membuat titik warna lain.**
 
 ---
 
