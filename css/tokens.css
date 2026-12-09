@@ -60,12 +60,4 @@
   --font-heading: "Archivo", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-
-  /* --- Alias variabel lama → token baru (agar komponen yang belum
-     dimigrasi tetap tampil netral, tidak lagi sage/cream) --- */
-  --c-900: var(--ink);
-  --c-700: var(--grey-600);
-  --c-500: var(--grey-400);
-  --c-300: var(--grey-300);
-  --c-100: var(--paper);
 }

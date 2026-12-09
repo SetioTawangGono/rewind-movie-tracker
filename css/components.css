@@ -11,10 +11,10 @@
 .nav-link {
   display: block; padding: 12px 16px; border-radius: var(--radius);
   text-decoration: none; color: var(--text-muted); font-weight: 500;
+  border-bottom: 2px solid transparent;
 }
 .nav-link:hover { background: var(--chip); color: var(--text); }
-.nav-link[aria-current='page'] { background: var(--c-300); color: var(--c-900); }
-[data-theme='light'] .nav-link[aria-current='page'] { background: var(--c-700); color: var(--c-100); }
+.nav-link[aria-current='page'] { color: var(--paper); border-bottom-color: var(--accent); background: transparent; }
 .sidebar__foot { display: flex; flex-direction: column; gap: 12px; margin-top: var(--space); }
 .sidebar__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sidebar__logout { background: none; border: 0; text-align: left; padding: 0; cursor: pointer; color: var(--text); }
@@ -32,14 +32,13 @@
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 12px 20px; border-radius: var(--radius); border: 1px solid transparent;
-  background: var(--accent); color: var(--accent-text);
-  font-weight: 600; cursor: pointer;
+  background: var(--white); color: var(--ink);
+  font-family: var(--font-heading); font-weight: 700; cursor: pointer;
 }
-.btn--ghost { background: transparent; border-color: var(--border); color: var(--text); }
-.btn--danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn--ghost { background: transparent; border-color: var(--border); color: var(--text); font-family: inherit; font-weight: 600; }
+.btn--danger { background: transparent; border-color: var(--danger); color: var(--danger); font-family: inherit; }
 .btn--pill { border-radius: 999px; }
-.btn:hover { filter: brightness(0.95); }
-[data-theme='light'] .btn:hover { filter: brightness(0.97); }
+.btn:hover { filter: none; opacity: 0.9; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- Kartu --- */
@@ -58,13 +57,12 @@
   background: var(--chip); color: var(--text); font-size: 13px; border: 1px solid var(--border);
 }
 .chip--outline { background: transparent; }
-.chip--accent { background: var(--c-300); color: var(--c-900); border-color: transparent; }
-[data-theme='light'] .chip--accent { background: var(--c-700); color: var(--c-100); }
+.chip--accent { background: var(--chip); color: var(--text); border-color: var(--border); }
 
-/* --- Chip status berwarna (sage = sedang, krem = rencana, bata = selesai) --- */
-.chip--watching { background: var(--c-500); color: var(--c-900); border-color: transparent; font-weight: 600; }
-.chip--plan { background: var(--c-100); color: var(--c-900); border-color: color-mix(in srgb, var(--c-500) 55%, transparent); font-weight: 600; }
-.chip--done { background: #B23B3B; color: var(--c-100); border-color: transparent; font-weight: 600; }
+/* --- Chip status (netral; pembeda via label, bukan warna) --- */
+.chip--watching { background: var(--chip); color: var(--text); border-color: var(--border); font-weight: 600; }
+.chip--plan { background: transparent; color: var(--text); border-color: var(--border); font-weight: 600; }
+.chip--done { background: var(--chip); color: var(--text); border-color: var(--border); font-weight: 600; }
 .chip--dropped { background: transparent; color: var(--text-muted); }
 
 /* --- Grid poster --- */
@@ -75,7 +73,7 @@
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 .poster-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); filter: brightness(1.06); }
-.poster-card__img { aspect-ratio: 2/3; width: 100%; object-fit: cover; background: var(--c-500); }
+.poster-card__img { aspect-ratio: 2/3; width: 100%; object-fit: cover; background: var(--coal); }
 .poster-card__body { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .poster-card__title { font-weight: 600; }
 .poster-card__meta { display: flex; align-items: center; justify-content: space-between; color: var(--text-muted); font-size: 13px; }
@@ -106,7 +104,7 @@
 .segment__item[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
 
 /* --- Toggle tema --- */
-.switch { width: 46px; height: 26px; border-radius: 999px; border: 0; background: var(--c-500); position: relative; cursor: pointer; }
+.switch { width: 46px; height: 26px; border-radius: 999px; border: 0; background: var(--grey-400); position: relative; cursor: pointer; }
 .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
 .switch[aria-pressed='true']::after { transform: translateX(20px); }
 
@@ -135,7 +133,7 @@
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 .continue-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-.continue-card__img { width: 54px; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; background: var(--c-500); flex-shrink: 0; }
+.continue-card__img { width: 54px; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; background: var(--coal); flex-shrink: 0; }
 .continue-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .continue-card__title { font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .continue-card__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); font-size: 13px; }
@@ -148,11 +146,11 @@
   border: 1px solid var(--border); background: transparent;
   color: var(--text-muted); cursor: pointer; font-weight: 500;
 }
-.filter-chip:hover { color: var(--text); border-color: var(--c-500); }
+.filter-chip:hover { color: var(--text); border-color: var(--grey-400); }
 .filter-chip[aria-pressed='true'] { background: var(--chip); color: var(--text); border-color: transparent; font-weight: 600; }
-.filter-chip[data-status='sedang_ditonton'][aria-pressed='true'] { background: var(--c-500); color: var(--c-900); }
-.filter-chip[data-status='mau_ditonton'][aria-pressed='true'] { background: var(--c-100); color: var(--c-900); }
-.filter-chip[data-status='selesai'][aria-pressed='true'] { background: #B23B3B; color: var(--c-100); }
+.filter-chip[data-status='sedang_ditonton'][aria-pressed='true'] { background: var(--chip); color: var(--text); }
+.filter-chip[data-status='mau_ditonton'][aria-pressed='true'] { background: transparent; color: var(--text); }
+.filter-chip[data-status='selesai'][aria-pressed='true'] { background: var(--chip); color: var(--text); }
 
 /* --- Detail: kolom poster, rating besar, blok ketersediaan --- */
 .detail__side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
