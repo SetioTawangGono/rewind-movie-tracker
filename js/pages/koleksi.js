@@ -16,6 +16,16 @@ function options(values) {
   return values.map(([value, label]) => `<option value="${value}">${escapeHtml(label)}</option>`).join('');
 }
 
+/** Tab filter (garis bawah amber saat aktif). */
+function tabGroup(items, attr) {
+  return items
+    .map(
+      ([value, label]) =>
+        `<button class="filter-tab" type="button" data-${attr}="${value}" aria-pressed="${value === ''}">${escapeHtml(label)}</button>`
+    )
+    .join('');
+}
+
 /**
  * Isi halaman Koleksi: filter, muat data, render grid.
  * @param {HTMLElement} main
@@ -28,20 +38,15 @@ export async function initKoleksi(main, redirect) {
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">
-      <input class="input" id="q" type="search" placeholder="Cari judul..." aria-label="Cari judul">
-      <div class="row koleksi-filters">
-        <div class="segment" id="type" role="group" aria-label="Tipe">
-          <button class="segment__item" type="button" data-type="" aria-pressed="true">Semua</button>
-          <button class="segment__item" type="button" data-type="film" aria-pressed="false">Film</button>
-          <button class="segment__item" type="button" data-type="series" aria-pressed="false">Series</button>
-        </div>
-        <div class="filter-chips" id="status" role="group" aria-label="Status">
-          <button class="filter-chip" type="button" data-status="" aria-pressed="true">Semua</button>
-          ${STATUS_OPTIONS.map(
-            ([value, label]) =>
-              `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="false">${escapeHtml(label)}</button>`
-          ).join('')}
-        </div>
+      <input class="input koleksi-search" id="q" type="search" placeholder="Cari judul…" aria-label="Cari judul">
+      <div class="filter-tabs" id="type" role="group" aria-label="Tipe">
+        ${tabGroup([['', 'Semua'], ['film', 'Film'], ['series', 'Series']], 'type')}
+      </div>
+      <div class="filter-tabs" id="status" role="group" aria-label="Status">
+        ${tabGroup([['', 'Semua']], 'status')}
+        ${STATUS_OPTIONS.map(([v, l]) => `<button class="filter-tab" type="button" data-status="${v}" aria-pressed="false">${escapeHtml(l)}</button>`).join('')}
+      </div>
+      <div class="filter-selects">
         <select class="select" id="genre" aria-label="Genre"><option value="">Genre</option></select>
         <select class="select" id="tahun" aria-label="Tahun"><option value="">Tahun</option></select>
         <select class="select" id="rating-min" aria-label="Rating minimum">
@@ -76,8 +81,8 @@ export async function initKoleksi(main, redirect) {
   tahun.insertAdjacentHTML('beforeend', years.map((y) => `<option value="${y}">${y}</option>`).join(''));
 
   function readFilters() {
-    const type = main.querySelector('#type .segment__item[aria-pressed="true"]').dataset.type;
-    const status = statusChips.querySelector('.filter-chip[aria-pressed="true"]').dataset.status;
+    const type = main.querySelector('#type .filter-tab[aria-pressed="true"]').dataset.type;
+    const status = statusChips.querySelector('.filter-tab[aria-pressed="true"]').dataset.status;
     return {
       query: q.value.trim(),
       type: type || undefined,
@@ -92,19 +97,19 @@ export async function initKoleksi(main, redirect) {
     grid.innerHTML = gridHtml(filterTitles(titles, readFilters()));
   }
 
-  main.querySelectorAll('#type .segment__item').forEach((btn) => {
+  main.querySelectorAll('#type .filter-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
-      main.querySelectorAll('#type .segment__item').forEach((b) => {
+      main.querySelectorAll('#type .filter-tab').forEach((b) => {
         b.setAttribute('aria-pressed', String(b === btn));
       });
       render();
     });
   });
 
-  statusChips.querySelectorAll('.filter-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      statusChips.querySelectorAll('.filter-chip').forEach((c) => {
-        c.setAttribute('aria-pressed', String(c === chip));
+  statusChips.querySelectorAll('.filter-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      statusChips.querySelectorAll('.filter-tab').forEach((c) => {
+        c.setAttribute('aria-pressed', String(c === tab));
       });
       render();
     });

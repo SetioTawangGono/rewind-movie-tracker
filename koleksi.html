@@ -11,8 +11,57 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .koleksi-filters { flex-wrap: wrap; }
-    .koleksi-filters .select { width: auto; }
+    /* Tombol koleksi: jangan warisi amber global */
+    .app__main .btn { background: var(--white); color: var(--ink); font-family: var(--font-heading); font-weight: 700; border-radius: var(--radius); }
+    .app__main .btn:hover { filter: none; opacity: 0.9; }
+    .app__main .btn--ghost { background: transparent; color: var(--paper); border: 1px solid var(--line); }
+
+    /* Pencarian */
+    .koleksi-search .input { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; }
+    .koleksi-search .input:focus { border-bottom-color: var(--grey-300); outline: none; }
+
+    /* Tab filter bergaris bawah amber saat aktif */
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-5); border-bottom: 1px solid var(--line); }
+    .filter-tab {
+      appearance: none; background: none; border: 0; cursor: pointer;
+      padding: var(--sp-3) 0; margin-bottom: -1px;
+      font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px;
+      color: var(--grey-400); border-bottom: 2px solid transparent; min-height: 44px;
+    }
+    .filter-tab:hover { color: var(--paper); }
+    .filter-tab[aria-pressed="true"] { color: var(--paper); border-bottom-color: var(--accent); }
+    .filter-selects { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+    .filter-selects .select { width: auto; min-height: 44px; }
+
+    /* Grid katalog poster — desktop minmax 200, mobile 2 kolom min 140 (mobile menang) */
+    .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-5); }
+
+    /* Kartu poster full color + label mono */
+    .poster-card { display: block; text-decoration: none; color: var(--text); }
+    .poster-card__img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius-poster); border: 1px solid var(--line); background: var(--coal); transition: transform 0.18s ease; }
+    .poster-card:hover .poster-card__img { transform: scale(1.03); }
+    .poster-card__body { padding: var(--sp-3) 0 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+    .poster-card__label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--grey-300); line-height: 1.4; }
+    .poster-card__label > span:not(:last-child)::after { content: '·'; margin-left: var(--sp-2); color: var(--grey-600); }
+    .poster-card__no { color: var(--accent); }
+    .poster-card__title { color: var(--paper); }
+    .poster-card__status { display: inline-flex; align-items: center; gap: 6px; color: var(--grey-300); }
+    .poster-card__label > .poster-card__status::after { content: none; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+    .poster-card__meta { display: flex; flex-wrap: wrap; gap: var(--sp-3); color: var(--grey-400); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .poster-card__img { transition: none; }
+      .poster-card:hover .poster-card__img { transform: none; }
+    }
+
+    @media (max-width: 900px) {
+      .filter-selects .select { flex: 1 1 auto; }
+    }
+    /* Mobile 360: 2 kolom minimal 140px, tanpa scroll horizontal */
+    @media (max-width: 640px) {
+      .poster-grid { grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: var(--sp-3); }
+    }
   </style>
 </head>
 <body>

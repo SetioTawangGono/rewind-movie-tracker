@@ -1,6 +1,7 @@
 import { posterSrc } from '../logic/poster.js';
 import { escapeHtml } from '../logic/escape.js';
 import { formatProgress } from '../logic/progress.js';
+import { genreLabel } from '../logic/genres.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -9,27 +10,26 @@ const STATUS_LABEL = {
   dihentikan: 'Dihentikan',
 };
 
-const STATUS_CLASS = {
-  mau_ditonton: 'chip--plan',
-  sedang_ditonton: 'chip--watching',
-  selesai: 'chip--done',
-  dihentikan: 'chip--dropped',
-};
-
-function card(t) {
+function card(t, index) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
-  const rating = t.rating == null ? '-' : `★ ${t.rating}`;
   const year = t.year == null ? '-' : t.year;
+  const rating = t.rating == null ? '<span>-</span>' : `<span>★ ${t.rating}</span>`;
   const status = STATUS_LABEL[t.status] ?? t.status;
+  const genre = (t.genres ?? []).map(genreLabel).join(', ');
+  const no = index == null ? '' : String(index + 1).padStart(3, '0');
 
   return `<a class="poster-card" href="detail.html?id=${escapeHtml(t.id)}">
     <img class="poster-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
     <div class="poster-card__body">
-      <div class="poster-card__title">${name}</div>
-      <div class="poster-card__meta"><span>${year}</span><span>${rating}</span></div>
-      <span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span>
-      ${progress ? `<div class="muted">${escapeHtml(progress)}</div>` : ''}
+      <div class="poster-card__label mono">
+        ${no ? `<span class="poster-card__no">${no}</span>` : ''}
+        <span class="poster-card__title">${name}</span>
+        <span>${year}</span>
+        ${genre ? `<span>${escapeHtml(genre)}</span>` : ''}
+        <span class="poster-card__status"><span class="status-dot" aria-hidden="true"></span>${escapeHtml(status)}</span>
+      </div>
+      <div class="poster-card__meta">${rating}${progress ? `<span>${escapeHtml(progress)}</span>` : ''}</div>
     </div>
   </a>`;
 }
@@ -42,5 +42,5 @@ export function gridHtml(ts) {
   if (!ts.length) {
     return '<div class="empty"><p>Belum ada judul</p><a class="btn" href="tambah.html">Tambah judul pertamamu</a></div>';
   }
-  return `<div class="poster-grid">${ts.map(card).join('')}</div>`;
+  return `<div class="poster-grid">${ts.map((t, i) => card(t, i)).join('')}</div>`;
 }
