@@ -11,7 +11,7 @@
 |------|------|--------|
 | 0 | Fondasi | Selesai (terverifikasi) |
 | 1 | Audit + Kunci Spesifikasi | Selesai (disetujui `SETUJUI FASE 1`) |
-| 2 | Eksekusi per halaman | Sedang dikerjakan |
+| 2 | Eksekusi per halaman | Selesai — 5 halaman + gerbang penutup |
 | 3 | QA mandiri | Belum mulai |
 | 4 | Laporan akhir | Belum mulai |
 
@@ -101,6 +101,28 @@ Keputusan berikut konsisten dengan sistem di 3A — tidak membuat arah baru.
 3. **Titik status amber berlaku untuk SEMUA status.** Pembeda antar status = **label teks mono-nya**, bukan warna titik. **Dilarang membuat titik warna lain.**
 4. **[UTANG TEKNIS — WAJIB DILUNASI]** Alias jembatan `--c-*` (di `tokens.css`) bersifat **sementara**. Setelah halaman terakhir (**login**) selesai dimigrasi, alias itu **WAJIB dihapus dari `tokens.css` sebelum Fase 3**. Laporan akhir Fase 2 **harus membuktikan `grep` pemakaian `--c-` di seluruh CSS sudah bersih** (0 hasil).
 5. **[PENGECUALIAN RESMI — A11Y]** **Focus ring amber** (`:focus-visible { outline: 2px solid var(--accent) }`) diterima sebagai **pengecualian fungsional aksesibilitas**, **bukan** tempat amber dekoratif baru. Audit anti-slop Fase 3 **tidak menghitungnya sebagai pelanggaran**. Amber focus ring **tidak boleh melebar** ke outline/hover lain.
+
+---
+
+## 3D. GERBANG PENUTUP FASE 2 — SELESAI
+
+Semua 5 item penutup dikerjakan dalam 1 commit kode (lihat bagian 6/riwayat).
+
+| # | Item | Status | Bukti |
+|---|------|--------|-------|
+| 1 | `shell.js` menu aktif garis bawah amber | SELESAI | `components.css`: `.nav-link[aria-current='page'] { color: var(--paper); border-bottom-color: var(--accent); }` (background lama dihapus) |
+| 2 | Migrasi `.btn` global `components.css` | SELESAI | `.btn { background: var(--white); color: var(--ink); font-family: var(--font-heading); font-weight: 700 }`; hover `filter:none; opacity:.9`. Blok `[data-theme='light'] .btn:hover` dihapus |
+| 3 | Hapus alias `--c-*` | SELESAI | `grep "var(--c-"` seluruh kode = **0**; alias di `tokens.css` dihapus. Pemakaian tersisa di `components.css` (14) + `tambah.html` (1) dimigrasi ke token baru lebih dulu |
+| 4 | `no-poster.svg` netral | SELESAI | Hex sage hilang; kini bg `#1A1A1C` + label mono `#6E6E73` |
+| 5 | Buang `saturate(1.05)` backdrop detail | SELESAI | `grep saturate` = **0** |
+
+Tambahan bersih-bersih (konsekuensi wajar, bukan arah baru):
+- `[data-theme='light']` seluruhnya dihapus dari `components.css` (2 sisa blok) → satu kerangka netral.
+- Warna bata `#B23B3B` (chip--done / filter-chip selesai) dihapus → netral.
+- `.chip--accent`, `.chip--watching/plan/done`, `.filter-chip` status → netral (titik/label pembeda, bukan warna).
+
+**Catatan `.btn` override per halaman (keputusan konservatif, sesuai instruksi "kalau ragu biarkan"):**
+Setelah `.btn` global jadi putih solid, override `.btn` di landing/dashboard/koleksi/detail/login **terbukti identik persis** dengan global baru (bandingkan token: `--border === --line`, `--text === --paper`, jadi `.btn--ghost` global = override). Secara teori boleh dihapus, **tetapi DIBIARKAN** agar tidak menanggung risiko regresi spesifisitas demi bersih-bersih. Bisa dihapus kapan saja bila diinginkan. **Tidak dihitung sebagai pelanggaran Fase 3.**
 
 ---
 
