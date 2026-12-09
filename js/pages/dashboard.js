@@ -14,61 +14,65 @@ const STATUS_LABEL = {
   dihentikan: 'Dihentikan',
 };
 
-const STATUS_CLASS = {
-  mau_ditonton: 'chip--plan',
-  sedang_ditonton: 'chip--watching',
-  selesai: 'chip--done',
-  dihentikan: 'chip--dropped',
-};
+/** Titik status: amber untuk SEMUA status; pembeda = label mono. */
+function statusDot(t) {
+  const label = STATUS_LABEL[t.status] ?? t.status;
+  return `<span class="status-line"><span class="status-dot" aria-hidden="true"></span><span class="mono">${escapeHtml(label)}</span></span>`;
+}
 
-function continueCard(t) {
+/** Persentase progres menonton (0–100) dari season/episode bila tersedia. */
+function progressPercent(t) {
+  if (t.type !== 'series') return null;
+  const cur = t.current_episode ?? t.current_season;
+  const tot = t.current_episode != null ? t.total_episodes : t.total_seasons;
+  if (cur == null || tot == null || tot <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((cur / tot) * 100)));
+}
+
+function continueRow(t) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
-  return `<a class="continue-card" href="detail.html?id=${escapeHtml(t.id)}">
-    <img class="continue-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
-    <span class="continue-card__body">
-      <span class="continue-card__title">${name}</span>
-      <span class="continue-card__meta">
-        <span class="chip chip--watching">${escapeHtml(STATUS_LABEL[t.status] ?? t.status)}</span>
-        ${progress ? `<span>${escapeHtml(progress)}</span>` : ''}
-      </span>
+  const pct = progressPercent(t);
+  const bar = pct == null
+    ? ''
+    : `<span class="continue-row__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span class="continue-row__fill" style="width:${pct}%"></span></span>`;
+  return `<a class="continue-row" href="detail.html?id=${escapeHtml(t.id)}">
+    <img class="continue-row__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
+    <span class="continue-row__body">
+      <span class="continue-row__title">${name}</span>
+      <span class="continue-row__meta">${statusDot(t)}${progress ? `<span class="mono">${escapeHtml(progress)}</span>` : ''}</span>
+      ${bar}
     </span>
-    <span class="btn">Lanjut</span>
+    <span class="continue-row__go" aria-hidden="true">→</span>
   </a>`;
 }
 
 function continueHtml(ts) {
-  return `<div class="continue-list">${ts.map(continueCard).join('')}</div>`;
+  return `<div class="continue-list">${ts.map(continueRow).join('')}</div>`;
 }
 
-function stat(label, value) {
-  return `<div class="stat"><div class="stat__label">${label}</div><div class="stat__value">${value}</div></div>`;
+function stat(label, value, countUp) {
+  const attr = countUp ? ` data-count="${value}"` : '';
+  const shown = countUp ? '0' : value;
+  return `<div class="stat"><div class="mono stat__label">${escapeHtml(label)}</div><div class="stat__value"${attr}>${shown}</div></div>`;
 }
 
-function latestTable(ts) {
+function recentList(ts) {
   const rows = filterTitles(ts, {})
     .slice(0, 5)
-    .map((t) => {
+    .map((t, i) => {
       const type = t.type === 'series' ? 'Series' : 'Film';
       const status = STATUS_LABEL[t.status] ?? t.status;
-      const date = new Date(t.created_at).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
-      return `<tr>
-        <td>${escapeHtml(t.title)}</td>
-        <td><span class="chip">${escapeHtml(type)}</span></td>
-        <td><span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span></td>
-        <td class="muted">${date}</td>
-      </tr>`;
+      const no = String(i + 1).padStart(3, '0');
+      return `<a class="recent-row" href="detail.html?id=${escapeHtml(t.id)}">
+        <span class="recent-row__no">${no}</span>
+        <span class="recent-row__title">${escapeHtml(t.title)}</span>
+        <span class="mono recent-row__meta">${escapeHtml(type)} · ${escapeHtml(status)}</span>
+      </a>`;
     })
     .join('');
 
-  return `<div class="card"><table class="table">
-    <thead><tr><th>Judul</th><th>Tipe</th><th>Status</th><th>Ditambahkan</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table></div>`;
+  return `<div class="recent-list">${rows}</div>`;
 }
 
 /**
@@ -111,7 +115,7 @@ export async function initDashboard(main, redirect) {
     : '';
   const body = titles.length
     ? `<section>
-        <h2>Lanjut nonton</h2>
+        <div class="section-head"><h2>Lanjut nonton</h2></div>
         ${
           continueWatching.length
             ? continueHtml(continueWatching)
@@ -119,8 +123,8 @@ export async function initDashboard(main, redirect) {
         }
       </section>
       <section>
-        <h2>Baru ditambahkan</h2>
-        ${latestTable(titles)}
+        <div class="section-head"><h2>Baru ditambahkan</h2></div>
+        ${recentList(titles)}
       </section>`
     : `<div class="empty">
         <p>Koleksimu masih kosong</p>
@@ -129,18 +133,37 @@ export async function initDashboard(main, redirect) {
 
   main.innerHTML = `
     <div class="page-head">
-      <h1>Halo, ${name}</h1>
+      <div>
+        <p class="mono dashboard__greet">Selamat datang kembali</p>
+        <h1>Halo, ${name}</h1>
+      </div>
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">
       ${summary}
       <div class="stats">
-        ${stat('Total judul', titles.length)}
-        ${stat('Selesai', byStatus.selesai)}
-        ${stat('Sedang ditonton', byStatus.sedang_ditonton)}
-        ${stat('Rata-rata rating', avg)}
+        ${stat('Total judul', titles.length, true)}
+        ${stat('Selesai', byStatus.selesai, true)}
+        ${stat('Sedang ditonton', byStatus.sedang_ditonton, true)}
+        ${stat('Rata-rata rating', avg, false)}
       </div>
       ${body}
     </div>
   `;
+
+  // CountUp — khusus statistik (dashboard + strip landing). Hormati reduced-motion.
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  main.querySelectorAll('.stat__value[data-count]').forEach((el) => {
+    const target = Number(el.dataset.count) || 0;
+    if (reduce) { el.textContent = String(target); return; }
+    const dur = 900;
+    const start = performance.now();
+    function step(now) {
+      const p = Math.min((now - start) / dur, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
 }
