@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" role="img" aria-label="Poster">
+  <rect width="200" height="300" fill="#0E2A22"/>
+  <rect x="0" y="0" width="200" height="170" fill="#127A5E"/>
+  <rect x="30" y="30" width="140" height="110" fill="#0A0A0A"/>
+  <circle cx="100" cy="85" r="34" fill="#EAB308"/>
+  <rect x="0" y="170" width="200" height="130" fill="#0A0A0A"/>
+  <rect x="20" y="200" width="130" height="10" fill="#F5F5F4"/>
+  <rect x="20" y="222" width="70" height="8" fill="#6E6E73"/>
+</svg>

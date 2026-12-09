@@ -11,31 +11,84 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .landing { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-    .landing__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 24px 0; }
-    .landing__brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
-    .landing__brand svg { width: 28px; height: 28px; }
-    .landing__hero { text-align: center; padding: 56px 0 8px; }
-    .landing__hero h1 { font-size: clamp(30px, 6.5vw, 44px); margin-bottom: 12px; }
-    .landing__hero p { color: var(--text-muted); margin-bottom: 28px; }
-    .landing__actions { justify-content: center; flex-wrap: wrap; }
-    .landing__visual { position: relative; margin: 36px 0 44px; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
-    .landing__visual img { width: 100%; }
-    .landing__visual::after {
-      content: ''; position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--c-900) 82%, transparent));
+    .landing { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+    /* Top bar */
+    .landing__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .landing__brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-heading); font-weight: 900; font-size: 20px; letter-spacing: -0.01em; }
+    .landing__brand svg { width: 26px; height: 26px; }
+
+    /* Hero asimetris: teks raksasa rata kiri + poster offset */
+    .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: var(--sp-7); align-items: center; padding: var(--sp-8) 0 var(--sp-7); }
+    .hero__eyebrow { margin-bottom: var(--sp-5); color: var(--grey-300); }
+    .hero__title { font-family: var(--font-heading); font-weight: 900; font-size: 88px; line-height: 0.98; letter-spacing: -0.03em; margin: 0 0 var(--sp-5); }
+    .hero__title .line { display: block; }
+    .hero__lede { color: var(--grey-300); font-size: 18px; max-width: 34ch; margin: 0 0 var(--sp-6); }
+    .hero__actions { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+
+    /* Poster offset (full color, tanpa gradasi) */
+    .hero__posters { position: relative; min-height: 380px; }
+    .hero__poster { position: absolute; width: 190px; aspect-ratio: 2/3; border-radius: var(--radius-poster); object-fit: cover; border: 1px solid var(--line); }
+    .hero__poster--a { right: 96px; top: 0; z-index: 3; }
+    .hero__poster--b { right: 0; top: 40px; z-index: 2; }
+    .hero__poster--c { right: 180px; top: 120px; z-index: 1; opacity: 0.92; }
+
+    /* Marquee genre — SATU strip, mono uppercase */
+    .genre-marquee { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--sp-3) 0; overflow: hidden; margin-bottom: var(--sp-8); }
+    .genre-marquee__track { display: flex; gap: var(--sp-7); width: max-content; animation: marquee 55s linear infinite; }
+    .genre-marquee__item { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.12em; font-size: 13px; color: var(--grey-400); white-space: nowrap; }
+    .genre-marquee__item::before { content: '—'; margin-right: var(--sp-7); color: var(--line); }
+    @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    /* Strip statistik landing (CountUp di sini) */
+    .landing__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-bottom: var(--sp-8); }
+    .landing__stats > div { background: var(--ink); padding: var(--sp-5); }
+    .landing__stat__value { font-family: var(--font-heading); font-weight: 800; font-size: 48px; line-height: 1; margin-top: var(--sp-2); }
+
+    /* Terakhir ditambahkan: list bergaris + nomor urut amber */
+    .recent { margin-bottom: var(--sp-8); }
+    .recent__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); }
+    .recent__list { border-top: 1px solid var(--line); }
+    .recent__row { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--sp-4); align-items: center; padding: var(--sp-4) 0; border-bottom: 1px solid var(--line); }
+    .recent__no { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+    .recent__title { font-weight: 600; }
+    .recent__meta { color: var(--grey-400); white-space: nowrap; }
+
+    .landing__footer { border-top: 1px solid var(--line); color: var(--grey-400); font-size: 13px; padding: var(--sp-6) 0; }
+
+    /* Override tombol khusus landing: netral/putih solid, teks hitam.
+       (Tombol global amber di components.css dimigrasi saat halamannya masing-masing.) */
+    .landing .btn { background: var(--white); color: var(--ink); font-family: var(--font-heading); font-weight: 700; border-radius: var(--radius); }
+    .landing .btn--ghost { background: transparent; color: var(--paper); border: 1px solid var(--line); }
+    .landing .btn:hover { filter: none; opacity: 0.9; }
+    .landing .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .genre-marquee__track { animation: none; overflow-x: auto; }
+      .hero__title .line { animation: none; opacity: 1; transform: none; }
     }
-    .landing__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 44px; }
-    .landing__features { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-bottom: 40px; }
-    .landing__feature-icon { width: 30px; height: 30px; color: var(--c-500); margin-bottom: 10px; }
-    .landing__footer { text-align: center; color: var(--text-muted); font-size: 13px; padding: 32px 0; }
-    @media (max-width: 800px) { .landing__features { grid-template-columns: 1fr; } }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: var(--sp-6); padding: var(--sp-6) 0; }
+      .hero__title { font-size: 64px; }
+      .hero__posters { min-height: 300px; }
+      .hero__poster { width: 150px; }
+      .hero__poster--c { display: none; }
+    }
     @media (max-width: 640px) {
       .landing { padding: 0 16px; }
-      .landing__hero { padding-top: 36px; }
+      .hero { padding-top: var(--sp-6); }
+      .hero__title { font-size: 36px; }
+      .hero__lede { font-size: 16px; }
+      .hero__posters { min-height: 240px; }
+      .hero__poster { width: 120px; }
+      .hero__poster--a { right: 64px; }
+      .hero__poster--b { right: 0; }
       .landing__stats { grid-template-columns: 1fr; }
-      .landing__stats .stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-      .landing__stats .stat__value { margin-top: 0; }
+      .landing__stats > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+      .landing__stat__value { font-size: 36px; margin-top: 0; }
+      .recent__row { grid-template-columns: 32px 1fr; }
+      .recent__meta { grid-column: 2; color: var(--grey-400); }
     }
   </style>
 </head>
@@ -52,45 +105,90 @@
       </div>
     </header>
 
-    <section class="landing__hero">
-      <h1>Catat semua yang kamu tonton.</h1>
-      <p>Rewind menyimpan film dan series-mu, lengkap dengan poster, progres, dan tempat nonton.</p>
-      <div class="row landing__actions">
-        <a class="btn" href="login.html#daftar">Mulai</a>
-        <a class="btn btn--ghost" href="login.html">Lihat demo</a>
+    <section class="hero">
+      <div class="hero__copy">
+        <p class="mono hero__eyebrow">Pelacak film &amp; series</p>
+        <h1 class="hero__title">
+          <span class="line">Catat semua</span>
+          <span class="line">yang kamu</span>
+          <span class="line">tonton.</span>
+        </h1>
+        <p class="hero__lede">Rewind menyimpan film dan series-mu, lengkap dengan poster, progres, dan tempat nonton di Indonesia.</p>
+        <div class="hero__actions">
+          <a class="btn" href="login.html#daftar">Mulai sekarang</a>
+          <a class="btn btn--ghost" href="login.html">Masuk</a>
+        </div>
       </div>
-      <div class="landing__visual">
-        <img src="design/03-Dashboard.png" alt="Tampilan dashboard Rewind berisi koleksi dan progres tontonan" loading="lazy">
+      <div class="hero__posters" aria-hidden="true">
+        <img class="hero__poster hero__poster--c" src="img/poster-3.svg" alt="" loading="lazy">
+        <img class="hero__poster hero__poster--b" src="img/poster-2.svg" alt="" loading="lazy">
+        <img class="hero__poster hero__poster--a" src="img/poster-1.svg" alt="" loading="lazy">
       </div>
     </section>
 
-    <section class="landing__features">
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        <h3>Koleksi berposter</h3>
-        <p class="muted">Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi.</p>
-      </article>
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>
-        <h3>Lanjut nonton</h3>
-        <p class="muted">Catat season dan episode agar mudah melanjutkan series-mu.</p>
-      </article>
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
-        <h3>Tersedia di Indonesia</h3>
-        <p class="muted">Lihat pilihan langganan, sewa, beli, dan gratis di Indonesia.</p>
-      </article>
-    </section>
-
-    <div class="stats landing__stats">
-      <div class="stat card"><div class="stat__label">Total judul</div><div class="stat__value">48</div></div>
-      <div class="stat card"><div class="stat__label">Selesai</div><div class="stat__value">31</div></div>
-      <div class="stat card"><div class="stat__label">Sedang ditonton</div><div class="stat__value">4</div></div>
+    <div class="genre-marquee" aria-hidden="true">
+      <div class="genre-marquee__track">
+        <span class="genre-marquee__item">Drama</span>
+        <span class="genre-marquee__item">Thriller</span>
+        <span class="genre-marquee__item">Fiksi Ilmiah</span>
+        <span class="genre-marquee__item">Komedi</span>
+        <span class="genre-marquee__item">Dokumenter</span>
+        <span class="genre-marquee__item">Animasi</span>
+        <span class="genre-marquee__item">Horor</span>
+        <span class="genre-marquee__item">Petualangan</span>
+        <span class="genre-marquee__item">Drama</span>
+        <span class="genre-marquee__item">Thriller</span>
+        <span class="genre-marquee__item">Fiksi Ilmiah</span>
+        <span class="genre-marquee__item">Komedi</span>
+        <span class="genre-marquee__item">Dokumenter</span>
+        <span class="genre-marquee__item">Animasi</span>
+        <span class="genre-marquee__item">Horor</span>
+        <span class="genre-marquee__item">Petualangan</span>
+      </div>
     </div>
+
+    <div class="landing__stats" id="landing-stats">
+      <div><div class="mono">Total judul</div><div class="landing__stat__value" data-count="48">0</div></div>
+      <div><div class="mono">Selesai</div><div class="landing__stat__value" data-count="31">0</div></div>
+      <div><div class="mono">Sedang ditonton</div><div class="landing__stat__value" data-count="4">0</div></div>
+    </div>
+
+    <section class="recent">
+      <div class="recent__head">
+        <h2>Terakhir ditambahkan</h2>
+        <a class="mono" href="login.html" style="color:var(--grey-300)">Daftar untuk menyimpan →</a>
+      </div>
+      <div class="recent__list">
+        <div class="recent__row"><span class="recent__no">001</span><span class="recent__title">Dune: Part Two</span><span class="mono recent__meta">2024 · Fiksi Ilmiah · Selesai</span></div>
+        <div class="recent__row"><span class="recent__no">002</span><span class="recent__title">Oppenheimer</span><span class="mono recent__meta">2023 · Drama · Selesai</span></div>
+        <div class="recent__row"><span class="recent__no">003</span><span class="recent__title">The Bear</span><span class="mono recent__meta">2022 · Komedi · Sedang ditonton</span></div>
+      </div>
+    </section>
 
     <footer class="landing__footer">
       Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
     </footer>
   </div>
+
+  <script>
+    // CountUp — hanya untuk strip statistik landing.
+    (function () {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const els = document.querySelectorAll('#landing-stats [data-count]');
+      els.forEach((el) => {
+        const target = Number(el.dataset.count) || 0;
+        if (reduce) { el.textContent = String(target); return; }
+        const dur = 900;
+        const start = performance.now();
+        function step(now) {
+          const p = Math.min((now - start) / dur, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = String(Math.round(target * eased));
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      });
+    })();
+  </script>
 </body>
 </html>

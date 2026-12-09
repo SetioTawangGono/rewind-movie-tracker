@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" role="img" aria-label="Poster">
+  <rect width="200" height="300" fill="#3A0D1E"/>
+  <rect x="0" y="0" width="200" height="200" fill="#B3232F"/>
+  <polygon points="100,40 160,170 40,170" fill="#F5F5F4"/>
+  <rect x="0" y="200" width="200" height="100" fill="#0A0A0A"/>
+  <rect x="20" y="228" width="140" height="10" fill="#F5F5F4"/>
+  <rect x="20" y="250" width="60" height="8" fill="#A1A1A6"/>
+</svg>
