@@ -10,7 +10,9 @@
 - **Lanjut nonton** — lacak season dan episode supaya gampang lanjutin series
 - **Tersedia di mana?** — cek ketersediaan streaming (langganan, sewa, beli) di Indonesia
 - **Cari dari TMDB** — tambah judul langsung dari database TMDB, atau isi manual
+- **Saran film** — halaman Tambah menampilkan trending TMDB minggu ini dan rekomendasi dari judul koleksimu (lihat aktivasi di bawah)
 - **Rating 1–10** — plus catatan pribadi di tiap judul
+- **Panel Skor Lengkap** — skor IMDb, Rotten Tomatoes, Metacritic, dan Letterboxd di halaman detail (via MDBList, Zapi cadangan; lihat aktivasi di bawah)
 - **Akun pribadi** — daftar dan masuk dengan email, datamu terpisah per akun
 
 ## 🛠️ Teknologi
@@ -18,7 +20,7 @@
 - HTML, CSS, dan JavaScript biasa (ES modules, tanpa build step)
 - [Supabase](https://supabase.com) — Auth dan database (Row Level Security melindungi data tiap pengguna)
 - [TMDB API](https://www.themoviedb.org/documentation/api) — data film dan series
-- Edge Functions (Supabase/Deno) — `search-titles` dan `get-availability`
+- Edge Functions (Supabase/Deno) — `search-titles`, `get-availability`, dan `get-scores`
 - Deploy: [Vercel](https://vercel.com)
 
 ## 🚀 Menjalankan lokal
@@ -41,7 +43,7 @@ export const SUPABASE_ANON_KEY = '<anon key>';
 
 Kunci anon memang publik; RLS melindungi data tiap pengguna.
 
-3. Jalankan migrasi `supabase/migrations/0001_init.sql` di SQL Editor, atau `supabase db push` bila memakai Supabase CLI.
+3. Jalankan migrasi `supabase/migrations/0001_init.sql`, `0002_scores.sql`, lalu `0003_poster_storage.sql` di SQL Editor, atau `supabase db push` bila memakai Supabase CLI.
 4. (Pengembangan) Matikan konfirmasi email di Authentication → Providers → Email, agar daftar langsung bisa masuk.
 
 ### Secret Edge Function
@@ -50,6 +52,52 @@ Kunci anon memang publik; RLS melindungi data tiap pengguna.
 supabase secrets set TMDB_TOKEN=<token>
 supabase functions deploy search-titles get-availability
 ```
+
+### Panel Skor Lengkap (MDBList + Zapi)
+
+Panel skor di detail mengambil data terutama dari
+[MDBList](https://mdblist.com) (satu panggilan per judul berdasarkan TMDB ID)
+lewat Edge Function `get-scores`, dengan [Zapi](https://zapi.ink) sebagai
+cadangan untuk sumber yang masih kosong dan konsensus kritikus. Keempat
+endpoint movie Zapi berstatus `endpoint_disabled` per 10 Des 2026, jadi
+MDBList yang jadi sumber utama. API key **tidak pernah** ditaruh di frontend;
+simpan sebagai secret Supabase. Panel baru hidup setelah secret terpasang,
+migrasi `0002_scores.sql` dijalankan, dan function ter-deploy. Sebelum itu
+panel sembunyi diam-diam dan detail tetap utuh.
+
+```powershell
+supabase secrets set MDBLIST_KEY=<api key MDBList>
+supabase secrets set ZAPI_KEY=<api key Zapi>
+supabase functions deploy get-scores
+```
+
+Skor di-cache di kolom `titles.scores` selama 7 hari. Judul dan tahun hasil
+divalidasi dulu; yang tidak cocok dibuang, jadi skor judul lain tidak
+akan nyasar tampil.
+
+### Saran film (trending + rekomendasi)
+
+Halaman Tambah meminta saran lewat Edge Function `search-titles` mode
+`trending` dan `recommendations`. Function yang sudah ter-deploy sebelum
+fitur ini belum mengenal kedua mode itu, jadi saran baru hidup setelah
+`search-titles` di-deploy ulang:
+
+```powershell
+supabase functions deploy search-titles
+```
+
+Sebelum deploy ulang, baris saran sembunyi diam-diam dan halaman Tambah
+tetap bisa dipakai mencari serta mengisi manual seperti biasa.
+
+### Upload poster manual
+
+Form isi manual bisa menerima file gambar poster (JPG/PNG/WebP, maks 5 MB,
+di-resize maks lebar 800px di klien) selain tautan poster. File baru diunggah
+saat menyimpan, ke Supabase Storage bucket publik `posters` di folder
+`<user_id>/`, lalu public URL-nya masuk ke `titles.poster_url`. Upload baru
+hidup setelah migrasi `0003_poster_storage.sql` dijalankan (membuat bucket
+dan policy-nya). Sebelum itu upload gagal dengan pesan jelas, judul tidak
+tersimpan setengah, dan jalur tautan poster tetap jalan seperti biasa.
 
 ## 🧪 Tes
 

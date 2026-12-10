@@ -36,14 +36,21 @@ function posterUrl(path) {
 
 /**
  * @param {any} raw
+ * @param {TitleType} [fallbackType] dipakai bila hasil tidak membawa
+ *   media_type (endpoint recommendations TMDB tidak selalu menyertakannya)
  * @returns {SearchResult[]}
  */
-export function mapSearchResults(raw) {
+export function mapSearchResults(raw, fallbackType) {
   return (raw.results ?? [])
-    .filter((item) => item.media_type === 'movie' || item.media_type === 'tv')
+    .filter(
+      (item) =>
+        item.media_type === 'movie' ||
+        item.media_type === 'tv' ||
+        (!item.media_type && (fallbackType === 'film' || fallbackType === 'series')),
+    )
     .map((item) => ({
       tmdb_id: item.id,
-      type: item.media_type === 'movie' ? 'film' : 'series',
+      type: item.media_type ? (item.media_type === 'movie' ? 'film' : 'series') : fallbackType,
       title: item.title ?? item.name ?? '',
       year: yearFrom(item.release_date || item.first_air_date),
       poster_url: posterUrl(item.poster_path),
@@ -94,6 +101,14 @@ export async function handleTmdbRequest(body, fetchFn, token) {
     if (body.type !== 'film' && body.type !== 'series') return badRequest();
     const kind = body.type === 'film' ? 'movie' : 'tv';
     url = `${API_BASE}/${kind}/${tmdbId}?language=id-ID`;
+  } else if (body?.mode === 'trending') {
+    url = `${API_BASE}/trending/all/week?language=id-ID`;
+  } else if (body?.mode === 'recommendations') {
+    const tmdbId = Number(body.tmdb_id);
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0) return badRequest();
+    if (body.type !== 'film' && body.type !== 'series') return badRequest();
+    const kind = body.type === 'film' ? 'movie' : 'tv';
+    url = `${API_BASE}/${kind}/${tmdbId}/recommendations?language=id-ID`;
   } else {
     return badRequest();
   }
@@ -115,6 +130,12 @@ export async function handleTmdbRequest(body, fetchFn, token) {
   }
   if (body.mode === 'search') {
     return { status: 200, json: { results: mapSearchResults(data) } };
+  }
+  if (body.mode === 'trending') {
+    return { status: 200, json: { results: mapSearchResults(data).slice(0, 12) } };
+  }
+  if (body.mode === 'recommendations') {
+    return { status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } };
   }
   return { status: 200, json: { metadata: mapDetails(data, body.type) } };
 }

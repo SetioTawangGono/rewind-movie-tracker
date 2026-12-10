@@ -10,24 +10,6 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
-  <style>
-    .tambah-grid {
-      display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      gap: var(--space); align-items: start;
-    }
-    .tambah-result { display: flex; align-items: center; gap: 14px; }
-    .tambah-result__img {
-      width: 60px; aspect-ratio: 2/3; object-fit: cover;
-      border: 3px solid #fff; box-shadow: var(--shadow); transform: rotate(-1.5deg); background: var(--line); flex-shrink: 0;
-    }
-    .tambah-result__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-    .tambah-result__title { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
-    .tambah-result__meta { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
-    .tambah-manual-link { display: inline-block; }
-    @media (max-width: 900px) {
-      .tambah-grid { grid-template-columns: 1fr; }
-    }
-  </style>
 </head>
 <body>
   <div id="app"></div>

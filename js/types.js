@@ -13,6 +13,12 @@
  * @property {string} country
  * @property {Platform[]} platforms
  *
+ * @typedef {Object} Scores
+ * @property {{rating: number, votes: number|null, runtimeMinutes: number|null, url: string|null}|null} imdb
+ * @property {{tomatometer: number|null, audienceScore: number|null, consensus: string|null, criticReviewCount: number|null, audienceReviewCount: number|null, url: string|null}|null} rottenTomatoes
+ * @property {{metascore: number|null, userScore: number|null, sentiment: string|null, criticReviewCount: number|null, url: string|null}|null} metacritic
+ * @property {{rating: number, ratingCount: number|null, url: string|null}|null} letterboxd
+ *
  * @typedef {Object} Title
  * @property {string} id
  * @property {string} user_id
@@ -33,9 +39,11 @@
  * @property {number|null} total_episodes
  * @property {Availability|null} availability
  * @property {string|null} availability_updated_at
+ * @property {Scores|null} [scores]
+ * @property {string|null} [scores_updated_at]
  * @property {string} created_at
  *
- * @typedef {Omit<Title, 'id'|'user_id'|'created_at'|'availability'|'availability_updated_at'>} NewTitle
+ * @typedef {Omit<Title, 'id'|'user_id'|'created_at'|'availability'|'availability_updated_at'|'scores'|'scores_updated_at'>} NewTitle
  *
  * @typedef {Object} Filters
  * @property {TitleType} [type]

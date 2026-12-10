@@ -53,3 +53,41 @@ test('errorMessage untuk keempat kode', () => {
   assert.equal(errorMessage('upstream'), 'Pencarian sedang bermasalah. Kamu tetap bisa mengisi manual.');
   assert.equal(errorMessage('unknown'), 'Terjadi kesalahan. Coba lagi.');
 });
+
+import { runTrending, runRecommendations } from '../js/search.js';
+
+test('runTrending sukses dan mengirim mode trending', async () => {
+  let args = null;
+  const ok = await runTrending(async (name, body) => {
+    args = [name, body];
+    return { data: { results: [{ tmdb_id: 1 }] } };
+  });
+  assert.equal(ok.error, null);
+  assert.equal(ok.results.length, 1);
+  assert.deepEqual(args, ['search-titles', { mode: 'trending' }]);
+});
+
+test('runTrending galat function lama jadi upstream, bukan lemparan', async () => {
+  const failed = await runTrending(async () => ({ error: { context: { status: 400 } } }));
+  assert.deepEqual(failed, { results: [], error: 'upstream' });
+  const thrown = await runTrending(async () => { throw new Error('jaringan'); });
+  assert.deepEqual(thrown, { results: [], error: 'upstream' });
+});
+
+test('runRecommendations sukses dan mengirim tmdb_id + type', async () => {
+  let args = null;
+  const ok = await runRecommendations(async (name, body) => {
+    args = [name, body];
+    return { data: { results: [{ tmdb_id: 2 }] } };
+  }, 1396, 'series');
+  assert.equal(ok.error, null);
+  assert.deepEqual(args, ['search-titles', { mode: 'recommendations', tmdb_id: 1396, type: 'series' }]);
+});
+
+test('runRecommendations input tidak valid tidak memanggil invoke', async () => {
+  let calls = 0;
+  const invoke = async () => { calls += 1; return { data: { results: [] } }; };
+  assert.deepEqual(await runRecommendations(invoke, 0, 'film'), { results: [], error: null });
+  assert.deepEqual(await runRecommendations(invoke, 1396, 'person'), { results: [], error: null });
+  assert.equal(calls, 0);
+});

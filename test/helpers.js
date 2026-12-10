@@ -26,6 +26,8 @@ export function makeTitle(overrides = {}) {
     total_episodes: null,
     availability: null,
     availability_updated_at: null,
+    scores: null,
+    scores_updated_at: null,
     created_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };

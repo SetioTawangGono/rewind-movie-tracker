@@ -158,3 +158,63 @@ test('handleTmdbRequest body rusak jadi upstream', async () => {
   );
   assert.equal(res.status, 502);
 });
+
+test('handleTmdbRequest trending memanggil trending minggu ini dan membatasi 12', async () => {
+  const many = {
+    results: Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1, media_type: i % 2 ? 'tv' : 'movie',
+      title: `Judul ${i}`, name: `Judul ${i}`, release_date: '2026-01-01', poster_path: null,
+    })),
+  };
+  const fn = fakeFetch(200, many);
+  const res = await handleTmdbRequest({ mode: 'trending' }, fn, 'SECRET');
+  assert.equal(res.status, 200);
+  assert.equal(res.json.results.length, 12);
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/trending/all/week?language=id-ID');
+});
+
+test('handleTmdbRequest recommendations film tanpa media_type memakai type body', async () => {
+  const data = { results: [{ id: 550, title: 'Fight Club', release_date: '1999-10-15', poster_path: '/p.jpg' }] };
+  const fn = fakeFetch(200, data);
+  const res = await handleTmdbRequest({ mode: 'recommendations', tmdb_id: 27205, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.status, 200);
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/27205/recommendations?language=id-ID');
+  assert.equal(res.json.results[0].type, 'film');
+  assert.equal(res.json.results[0].title, 'Fight Club');
+});
+
+test('handleTmdbRequest recommendations series memakai endpoint tv dan membatasi 12', async () => {
+  const many = {
+    results: Array.from({ length: 15 }, (_, i) => ({
+      id: i + 1, name: `Series ${i}`, first_air_date: '2020-01-01', poster_path: null,
+    })),
+  };
+  const fn = fakeFetch(200, many);
+  const res = await handleTmdbRequest({ mode: 'recommendations', tmdb_id: 1396, type: 'series' }, fn, 'SECRET');
+  assert.equal(res.status, 200);
+  assert.equal(res.json.results.length, 12);
+  assert.ok(res.json.results.every((r) => r.type === 'series'));
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/tv/1396/recommendations?language=id-ID');
+});
+
+test('handleTmdbRequest recommendations menolak input tidak valid', async () => {
+  const bad = [
+    { mode: 'recommendations', tmdb_id: 'abc', type: 'film' },
+    { mode: 'recommendations', tmdb_id: 0, type: 'film' },
+    { mode: 'recommendations', tmdb_id: -3, type: 'film' },
+    { mode: 'recommendations', tmdb_id: 1396, type: 'person' },
+    { mode: 'recommendations', type: 'film' },
+  ];
+  for (const body of bad) {
+    const res = await handleTmdbRequest(body, fakeFetch(200, {}), 'SECRET');
+    assert.equal(res.status, 400);
+  }
+});
+
+test('mapSearchResults fallbackType tidak meloloskan person', () => {
+  const r = mapSearchResults(
+    { results: [{ id: 1, media_type: 'person', name: 'Aktor' }, { id: 2, title: 'Film' }] },
+    'film',
+  );
+  assert.deepEqual(r.map((x) => x.tmdb_id), [2]);
+});

@@ -2,6 +2,14 @@ import { getTitle, updateTitle, deleteTitle } from '../titles.js';
 import { getProfile } from '../profile.js';
 import { supabase } from '../supabase.js';
 import { ensureAvailability } from '../availability.js';
+import { ensureScores } from '../scores.js';
+import {
+  hasAnyScore,
+  isScoresStale,
+  formatDecimalID,
+  formatVotesID,
+  formatRuntimeID,
+} from '../logic/scores.js';
 import { applyStatusChange } from '../logic/status.js';
 import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
@@ -63,6 +71,76 @@ function renderAvailability(el, availability, country, updatedAt) {
   const updated = updatedAt ? '<p class="muted">Diperbarui hari ini</p>' : '';
 
   el.innerHTML = heading + body + updated;
+}
+
+function scoreRow(source, detail, valueHtml, url) {
+  const label = url
+    ? `<a class="scores__src" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)} ↗</a>`
+    : `<span class="scores__src">${escapeHtml(source)}</span>`;
+  const det = detail ? `<p class="scores__det">${escapeHtml(detail)}</p>` : '';
+  return `<div class="scores__row"><div>${label}${det}</div><p class="scores__value">${valueHtml}</p></div>`;
+}
+
+/**
+ * Panel Skor Lengkap: baris sumber yang kosong hilang satu-satu,
+ * semua kosong berarti panel sembunyi diam-diam.
+ * @param {HTMLElement} el
+ * @param {import('../types.js').Scores|null} scores
+ */
+function renderScores(el, scores) {
+  if (!hasAnyScore(scores)) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+
+  const rows = [];
+  const { imdb, rottenTomatoes: rt, metacritic: mc, letterboxd: lb } = scores;
+
+  if (imdb) {
+    const parts = [];
+    if (imdb.votes != null) parts.push(`${formatVotesID(imdb.votes)} vote`);
+    if (imdb.runtimeMinutes != null) parts.push(formatRuntimeID(imdb.runtimeMinutes));
+    rows.push(
+      scoreRow('IMDb', parts.filter(Boolean).join(' · '), `${formatDecimalID(imdb.rating)}<small>/10</small>`, imdb.url),
+    );
+  }
+
+  if (rt) {
+    const parts = [];
+    if (rt.tomatometer != null && rt.audienceScore != null) {
+      parts.push(`Audience Score ${formatDecimalID(rt.audienceScore, 0)}%`);
+    }
+    if (rt.criticReviewCount != null) parts.push(`${formatVotesID(rt.criticReviewCount)} ulasan kritikus`);
+    const value = rt.tomatometer ?? rt.audienceScore;
+    const detail = rt.tomatometer == null ? ['Audience Score', ...parts].join(' · ') : parts.join(' · ');
+    rows.push(scoreRow('Rotten Tomatoes', detail, `${formatDecimalID(value, 0)}<small>%</small>`, rt.url));
+  }
+
+  if (mc) {
+    const parts = [];
+    if (mc.metascore != null && mc.userScore != null) {
+      parts.push(`Skor pengguna ${formatDecimalID(mc.userScore)}/10`);
+    }
+    if (mc.sentiment) parts.push(mc.sentiment);
+    if (mc.metascore != null) {
+      rows.push(scoreRow('Metacritic', parts.join(' · '), `${formatDecimalID(mc.metascore, 0)}<small>/100</small>`, mc.url));
+    } else if (mc.userScore != null) {
+      rows.push(scoreRow('Metacritic', ['Skor pengguna', ...parts].join(' · '), `${formatDecimalID(mc.userScore)}<small>/10</small>`, mc.url));
+    }
+  }
+
+  if (lb) {
+    const detail = lb.ratingCount != null ? `${formatVotesID(lb.ratingCount)} penilaian komunitas` : 'Rating komunitas film';
+    rows.push(scoreRow('Letterboxd', detail, `${formatDecimalID(lb.rating)}<small>/5</small>`, lb.url));
+  }
+
+  const quote = rt?.consensus
+    ? `<blockquote class="scores__quote"><p>“${escapeHtml(rt.consensus)}”</p><cite>— Konsensus kritikus, Rotten Tomatoes</cite></blockquote>`
+    : '';
+
+  el.hidden = false;
+  el.innerHTML = `<p class="eyebrow">Penilaian dunia luar</p><h2>Skor lengkap</h2>${rows.join('')}${quote}`;
 }
 
 /**
@@ -129,6 +207,7 @@ export async function initDetail(main, redirect) {
           <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
           <span class="detail__rating-big-label">dari 10 · rating kamu</span>
         </div>
+        <section id="scores" class="scores" hidden></section>
         <section id="availability" class="detail__avail"></section>
       </div>
       <div class="stack">
@@ -276,6 +355,32 @@ export async function initDetail(main, redirect) {
     }
   });
 
+  // Panel skor jalan paralel dengan ketersediaan; gagal = sembunyi diam-diam.
+  const scoresEl = main.querySelector('#scores');
+  const scoresPromise = (async () => {
+    try {
+      if (hasAnyScore(t.scores) && !isScoresStale(t, new Date())) {
+        renderScores(scoresEl, t.scores);
+        return;
+      }
+      scoresEl.hidden = false;
+      scoresEl.innerHTML = `
+        <p class="eyebrow">Penilaian dunia luar</p>
+        <h2>Skor lengkap</h2>
+        <div class="loading" role="status"><span class="spinner"></span>Mengumpulkan skor…</div>`;
+      const scores = await ensureScores(
+        t,
+        (functionName, body) => supabase.functions.invoke(functionName, { body }),
+        new Date(),
+        (titleId, patch) => updateTitle(titleId, patch)
+      );
+      renderScores(scoresEl, scores);
+    } catch {
+      scoresEl.hidden = true;
+      scoresEl.innerHTML = '';
+    }
+  })();
+
   const availabilityEl = main.querySelector('#availability');
   if (t.tmdb_id == null) {
     availabilityEl.hidden = true;
@@ -295,4 +400,6 @@ export async function initDetail(main, redirect) {
       t.availability_updated_at ?? (result && result !== cached ? new Date().toISOString() : null);
     renderAvailability(availabilityEl, result, country, updatedAt);
   }
+
+  await scoresPromise;
 }
