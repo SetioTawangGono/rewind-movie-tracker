@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,900&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link rel="modulepreload" href="js/poster-assets.js">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -47,7 +48,7 @@
     }
     .hero__row { display: flex; gap: 14px; width: max-content; flex: 1; min-height: 0; animation: marquee 90s linear infinite; }
     .hero__row--rev { animation-direction: reverse; }
-    .hero:hover .hero__row { animation-play-state: paused; }
+    /* Marquee dinding poster tetap jalan walau kursor di area hero */
     @keyframes marquee { to { transform: translateX(-50%); } }
     .hero__poster {
       width: 148px; height: 100%; min-height: 180px; flex-shrink: 0; border-radius: 8px;
@@ -102,7 +103,7 @@
 
     /* Adegan fitur bernomor */
     .scene {
-      display: grid; grid-template-columns: 110px 1fr 180px; gap: var(--s5);
+      display: grid; grid-template-columns: 110px 1fr 216px; gap: var(--s5);
       align-items: center; padding: var(--s5) 0;
       border-top: 1px solid var(--line);
     }
@@ -114,27 +115,27 @@
     .scene h3 { font-size: clamp(24px, 3.5vw, 34px); margin: 0 0 var(--s2); }
     .scene p { color: var(--ink-soft); max-width: 56ch; margin: 0; font-size: 17px; }
     .scene__poster {
+      background: var(--surface-2);
       aspect-ratio: 2/3; border-radius: var(--radius); border: 1px solid var(--line);
-      display: flex; align-items: flex-end; padding: var(--s3);
-      font-family: var(--font-display); font-weight: 900; font-size: 22px; line-height: 1.1;
-      color: rgba(243,239,232,0.94); text-shadow: 0 2px 14px rgba(0,0,0,0.85);
-      box-shadow: 0 18px 40px rgba(0,0,0,0.5); position: relative;
+      overflow: hidden; box-shadow: 0 22px 48px rgba(0,0,0,0.55); position: relative;
+      transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
     }
+    .scene:hover .scene__poster { transform: translateY(-5px) rotate(-1deg); border-color: rgba(228,192,99,0.5); }
+    .scene__poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .scene__poster .stamp { position: absolute; top: var(--s3); right: var(--s3); }
 
     /* Panel skor contoh */
     .score-demo {
-      display: grid; grid-template-columns: 220px 1fr; gap: var(--s6); align-items: start;
+      display: grid; grid-template-columns: 248px 1fr; gap: var(--s6); align-items: start;
       background: var(--surface); border: 1px solid var(--line);
       border-radius: var(--radius-lg); padding: var(--s5);
     }
     .score-demo__poster {
+      background: var(--surface-2);
       aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden; position: relative;
-      border: 1px solid var(--line); display: flex; align-items: flex-end; padding: var(--s3);
-      font-family: var(--font-display); font-weight: 900; font-size: 30px; line-height: 1.05;
-      background: linear-gradient(165deg, #3f6212, #14532d 55%, #052e16);
-      text-shadow: 0 2px 16px rgba(0,0,0,0.85);
+      border: 1px solid var(--line); box-shadow: 0 22px 48px rgba(0,0,0,0.55);
     }
+    .score-demo__poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .score-demo__poster .stamp { position: absolute; top: var(--s3); right: var(--s3); }
 
     .closing { text-align: center; padding: var(--s7) var(--s4) calc(var(--s7) + var(--s4)); }
@@ -156,11 +157,11 @@
       .hero { padding: 104px var(--s3) var(--s6); }
       .hero__poster { width: 104px; font-size: 15px; }
       .section { padding: var(--s6) var(--s3); }
-      .scene { grid-template-columns: 64px 1fr; gap: var(--s3); }
-      .scene__no { font-size: 42px; }
-      .scene__poster { display: none; }
+      .scene { grid-template-columns: 52px 1fr 104px; gap: var(--s3); }
+      .scene__no { font-size: 36px; }
+      .scene p { font-size: 15px; }
       .score-demo { grid-template-columns: 1fr; gap: var(--s4); padding: var(--s4); }
-      .score-demo__poster { max-width: 180px; }
+      .score-demo__poster { max-width: 210px; }
       .top10__rank { font-size: 96px; margin-right: -16px; }
       .top10__card { width: 128px; }
     }
@@ -184,7 +185,7 @@
     </header>
 
     <section class="hero">
-      <div class="hero__wall" id="hero-wall" aria-hidden="true"><div class="hero__row"><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div></div><div class="hero__row hero__row--rev"><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div></div><div class="hero__row"><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div></div></div>
+      <div class="hero__wall" id="hero-wall" aria-hidden="true"><div class="hero__row"><div class="hero__poster"><img data-poster="parasite" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="fight-club" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-green-mile" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="parasite" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="fight-club" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-green-mile" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="parasite" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="fight-club" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-green-mile" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="parasite" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="fight-club" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-green-mile" alt="" loading="lazy"></div></div><div class="hero__row hero__row--rev"><div class="hero__poster"><img data-poster="dune-part-two" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-dark-knight" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="past-lives" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="dune-part-two" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-dark-knight" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="past-lives" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="dune-part-two" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-dark-knight" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="past-lives" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="dune-part-two" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="the-dark-knight" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="past-lives" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="inception" alt="" loading="lazy"></div></div><div class="hero__row"><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="pulp-fiction" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="se7en" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="pulp-fiction" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="se7en" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="pulp-fiction" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="se7en" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="pulp-fiction" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="se7en" alt="" loading="lazy"></div><div class="hero__poster"><img data-poster="interstellar" alt="" loading="lazy"></div></div></div>
       <div class="hero__scrim" aria-hidden="true"></div>
       <div class="hero__inner">
         <p class="eyebrow">Arsip tontonan pribadi</p>
@@ -223,7 +224,7 @@
           <h3>Koleksi berposter</h3>
           <p>Cari judul lewat TMDB, posternya ikut masuk arsip. Atau isi manual dan unggah poster sendiri. Status, rating, dan catatanmu tersimpan rapi dalam satu koleksi pribadi.</p>
         </div>
-        <div class="scene__poster" style="background:linear-gradient(165deg,#713f12,#451a03 55%,#1c0a00)">Sudah<br>tamat<span class="stamp stamp--done">Tamat</span></div>
+        <div class="scene__poster"><img data-poster="the-green-mile" alt="Poster The Green Mile" loading="lazy"><span class="stamp stamp--done">Tamat</span></div>
       </article>
       <article class="scene">
         <span class="scene__no">02</span>
@@ -231,7 +232,7 @@
           <h3>Lanjut nonton sekali ketuk</h3>
           <p>Season dan episode bebas sampai ratusan, buat donghua sekalipun. Tombol +1 episode menandai progresmu seketika, dashboard selalu menunjukkan tontonan yang lagi jalan paling depan.</p>
         </div>
-        <div class="scene__poster" style="background:linear-gradient(165deg,#7c2d12,#7f1d1d 55%,#2a0a0a)">Lagi<br>jalan<span class="stamp">Jalan</span></div>
+        <div class="scene__poster"><img data-poster="dune-part-two" alt="Poster Dune: Part Two" loading="lazy"><span class="stamp">Jalan</span></div>
       </article>
       <article class="scene">
         <span class="scene__no">03</span>
@@ -239,7 +240,7 @@
           <h3>Skor lengkap, ketersediaan jelas</h3>
           <p>IMDb, Rotten Tomatoes, Metacritic, dan Letterboxd berdampingan dengan rating kamu. Plus info langganan, sewa, beli, dan gratis sesuai negaramu.</p>
         </div>
-        <div class="scene__poster" style="background:linear-gradient(165deg,#164e63,#0c2d48 55%,#04121f)">Nanti<br>dulu<span class="stamp stamp--plan">Mau</span></div>
+        <div class="scene__poster"><img data-poster="past-lives" alt="Poster Past Lives" loading="lazy"><span class="stamp stamp--plan">Mau</span></div>
       </article>
     </section>
 
@@ -252,7 +253,7 @@
         <span class="mono" style="color:var(--text-muted)">Contoh nyata · Parasite (2019)</span>
       </div>
       <div class="score-demo">
-        <div class="score-demo__poster">Parasite<span class="stamp stamp--done">Tamat</span></div>
+        <div class="score-demo__poster"><img data-poster="parasite" alt="Poster Parasite" loading="lazy"><span class="stamp stamp--done">Tamat</span></div>
         <div class="scores" style="border-top:0;padding-top:0">
           <div class="scores__row"><div><span class="scores__src">IMDb</span><p class="scores__det">1,2 jt vote · 2 j 13 mnt</p></div><p class="scores__value">8,5<small>/10</small></p></div>
           <div class="scores__row"><div><span class="scores__src">Rotten Tomatoes</span><p class="scores__det">Audience Score 90% · 501 ulasan kritikus</p></div><p class="scores__value">99<small>%</small></p></div>
@@ -275,33 +276,31 @@
   </div>
 
   <script type="module">
+    import { POSTERS, applyPosterAssets } from './js/poster-assets.js';
     import { supabase } from './js/supabase.js';
+
+    applyPosterAssets();
     import { runNowPlaying, runTrending } from './js/search.js';
     import { escapeHtml } from './js/logic/escape.js';
 
     const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
-    /* Dinding poster hero: contoh gradasi dulu, diganti poster asli bila data datang */
-    const FALLBACK = [
-      ['Sudah tamat', '#14532d'], ['Lagi jalan', '#7f1d1d'], ['Nanti dulu', '#0c2d48'],
-      ['Arsip 004', '#713f12'], ['Arsip 005', '#3b0764'], ['Arsip 006', '#134e4a'],
-      ['Arsip 007', '#831843'], ['Arsip 008', '#1e3a5f'], ['Arsip 009', '#422006'],
-      ['Arsip 010', '#052e16'], ['Arsip 011', '#450a0a'], ['Arsip 012', '#082f49'],
-    ];
+    /* Dinding poster hero: aset poster lokal dulu, diganti poster now playing bila data datang */
+    const FALLBACK = ['parasite','dune-part-two','interstellar','inception','the-dark-knight','pulp-fiction','fight-club','past-lives','se7en','the-green-mile','inception','interstellar']
+      .map((name) => ({ url: POSTERS[name] }));
     function wallHtml(posters) {
       const rows = [0, 1, 2].map((r) => {
         const items = posters.filter((_, i) => i % 3 === r);
         const seq = [...items, ...items, ...items, ...items];
-        const cells = seq.map((p) => p.url
-          ? `<div class="hero__poster"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"></div>`
-          : `<div class="hero__poster" style="background:linear-gradient(165deg, ${p.color}, #0A0A0C 130%)">${escapeHtml(p.label)}</div>`
+        const cells = seq.map((p) =>
+          `<div class="hero__poster"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"></div>`
         ).join('');
         return `<div class="hero__row${r === 1 ? ' hero__row--rev' : ''}">${cells}</div>`;
       }).join('');
       return rows;
     }
     const wall = document.getElementById('hero-wall');
-    wall.innerHTML = wallHtml(FALLBACK.map(([label, color]) => ({ label, color })));
+    wall.innerHTML = wallHtml(FALLBACK);
 
     function ratingText(r) {
       return r == null ? '' : ` · <b>★ ${String(r.toFixed(1)).replace('.', ',')}</b>`;

@@ -4,3 +4,6 @@ node_modules/
 .env.*
 *.log
 .vercel/
+
+# Sumber regenerasi js/poster-assets.js (data URI), biner tidak ikut snapshot
+img/posters/

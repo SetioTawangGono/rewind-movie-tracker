@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,900&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link rel="modulepreload" href="js/poster-assets.js">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -21,21 +22,42 @@
     .auth-wrap { background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(228,192,99,0.09), transparent 60%), #0A0A0C; }
     .auth-card h1 { font-size: 28px; }
     .auth-collage { position: absolute; inset: 0; pointer-events: none; }
-    .auth-collage__tile { position: absolute; width: 104px; aspect-ratio: 2/3; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); padding: 6px; opacity: 0.5; }
-    .auth-collage__tile::after { content: ''; display: block; height: 100%; }
-    .auth-collage__tile:nth-child(1) { left: 6%; top: 10%; transform: rotate(-8deg); }
-    .auth-collage__tile:nth-child(1)::after { background: #14532d; }
-    .auth-collage__tile:nth-child(2) { right: 7%; top: 16%; transform: rotate(7deg); }
-    .auth-collage__tile:nth-child(2)::after { background: #7f1d1d; }
-    .auth-collage__tile:nth-child(3) { left: 11%; bottom: 9%; transform: rotate(6deg); }
-    .auth-collage__tile:nth-child(3)::after { background: #0c2d48; }
-    .auth-collage__tile:nth-child(4) { right: 12%; bottom: 12%; transform: rotate(-6deg); }
-    .auth-collage__tile:nth-child(4)::after { background: #451a03; }
-    .auth-collage__tile:nth-child(5) { left: 44%; top: 3%; transform: rotate(4deg); }
-    .auth-collage__tile:nth-child(5)::after { background: #1c1917; }
+    .auth-wrap::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse 62% 58% at 50% 52%, rgba(10,10,12,0.88), rgba(10,10,12,0.35) 62%, rgba(10,10,12,0.72)); }
+    .auth-collage__tile { background: #141416; position: absolute; width: 168px; aspect-ratio: 2/3; border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; overflow: hidden; box-shadow: 0 28px 60px rgba(0,0,0,0.65); opacity: 0.58;
+      transform: translate3d(calc(var(--px, 0) * var(--d, 10px)), calc(var(--py, 0) * var(--d, 10px)), 0) rotate(var(--r, 0deg));
+      transition: transform 0.45s var(--ease-out); will-change: transform; }
+    .auth-collage__tile img { width: 100%; height: 100%; object-fit: cover; display: block; animation: auth-float 7s ease-in-out infinite alternate; }
+    @keyframes auth-float { from { transform: translateY(-9px) scale(1.04); } to { transform: translateY(9px) scale(1.04); } }
+    .auth-collage__tile:nth-child(1) { left: 3%; top: 6%; --r: -8deg; --d: 16px; }
+    .auth-collage__tile:nth-child(1) img { animation-duration: 6.4s; }
+    .auth-collage__tile:nth-child(2) { right: 3.5%; top: 9%; --r: 7deg; --d: 12px; width: 186px; }
+    .auth-collage__tile:nth-child(2) img { animation-duration: 7.8s; animation-delay: -2s; }
+    .auth-collage__tile:nth-child(3) { left: 6%; bottom: 4%; --r: 6deg; --d: 10px; width: 182px; }
+    .auth-collage__tile:nth-child(3) img { animation-duration: 7.1s; animation-delay: -4s; }
+    .auth-collage__tile:nth-child(4) { right: 7%; bottom: 5%; --r: -6deg; --d: 18px; }
+    .auth-collage__tile:nth-child(4) img { animation-duration: 6.7s; animation-delay: -1s; }
+    .auth-collage__tile:nth-child(5) { left: 21%; top: -4%; --r: 4deg; --d: 8px; width: 148px; opacity: 0.46; }
+    .auth-collage__tile:nth-child(5) img { animation-duration: 8.4s; animation-delay: -3s; }
+    .auth-collage__tile:nth-child(6) { right: 22%; top: -5%; --r: -5deg; --d: 14px; width: 152px; opacity: 0.46; }
+    .auth-collage__tile:nth-child(6) img { animation-duration: 7.5s; animation-delay: -5s; }
+    .auth-collage__tile:nth-child(7) { left: -2.5%; top: 42%; --r: 5deg; --d: 20px; width: 156px; opacity: 0.5; }
+    .auth-collage__tile:nth-child(7) img { animation-duration: 6.1s; animation-delay: -2.6s; }
+    .auth-collage__tile:nth-child(8) { right: -2.5%; top: 44%; --r: -4deg; --d: 9px; width: 160px; opacity: 0.5; }
+    .auth-collage__tile:nth-child(8) img { animation-duration: 8s; animation-delay: -0.6s; }
+    .auth-collage__tile:nth-child(9) { left: 24%; bottom: -9%; --r: -3deg; --d: 11px; width: 150px; opacity: 0.42; }
+    .auth-collage__tile:nth-child(9) img { animation-duration: 7.3s; animation-delay: -3.8s; }
+    .auth-collage__tile:nth-child(10) { right: 25%; bottom: -10%; --r: 6deg; --d: 15px; width: 154px; opacity: 0.42; }
+    .auth-collage__tile:nth-child(10) img { animation-duration: 6.9s; animation-delay: -1.8s; }
     @media (max-width: 640px) {
-      .auth-collage__tile { width: 64px; opacity: 0.35; }
-      .auth-collage__tile:nth-child(5) { display: none; }
+      .auth-collage__tile { width: 104px; opacity: 0.42; }
+      .auth-collage__tile:nth-child(2), .auth-collage__tile:nth-child(3) { width: 112px; }
+      .auth-collage__tile:nth-child(5), .auth-collage__tile:nth-child(6),
+      .auth-collage__tile:nth-child(9), .auth-collage__tile:nth-child(10) { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .auth-collage__tile { transition: none; transform: rotate(var(--r, 0deg)); }
+      .auth-collage__tile img { animation: none; }
     }
   </style>
 </head>
@@ -43,11 +65,16 @@
   <div class="splash" aria-hidden="true"><div class="splash__logo">Rewind<b>.</b></div><div class="splash__bar"><i></i></div></div>
   <div class="auth-wrap">
     <div class="auth-collage" aria-hidden="true">
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
-      <div class="auth-collage__tile"></div>
+      <div class="auth-collage__tile"><img data-poster="parasite" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="dune-part-two" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="interstellar" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="inception" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="the-dark-knight" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="pulp-fiction" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="fight-club" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="past-lives" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="se7en" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><img data-poster="the-green-mile" alt="" loading="eager" decoding="async"></div>
     </div>
     <div style="text-align:center;position:relative;z-index:1">
       <a class="brand auth-brand" href="index.html" aria-label="Rewind">Rewind<b>.</b></a>
@@ -78,7 +105,10 @@
   </div>
 
   <script type="module">
+    import { applyPosterAssets } from './js/poster-assets.js';
     import { getSession, signIn, signUp } from './js/auth.js';
+
+    applyPosterAssets();
     import { redirectIfSignedIn } from './js/guard.js';
 
     const redirect = (u) => { location.href = u; };
@@ -163,6 +193,15 @@
 
       redirect('dashboard.html');
     });
+    /* Parallax poster mengikuti mouse, desktop saja */
+    const wrap = document.querySelector('.auth-wrap');
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches
+        && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      wrap.addEventListener('pointermove', (e) => {
+        wrap.style.setProperty('--px', ((e.clientX / innerWidth) - 0.5).toFixed(3));
+        wrap.style.setProperty('--py', ((e.clientY / innerHeight) - 0.5).toFixed(3));
+      });
+    }
   </script>
 </body>
 </html>

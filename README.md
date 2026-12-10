@@ -105,6 +105,16 @@ Sebelum deploy ulang, baris saran sembunyi diam-diam, strip landing jatuh
 ke trending, hero detail memakai ambient poster, dan semua halaman tetap
 bisa dipakai seperti biasa.
 
+### Poster aset landing dan login
+
+10 poster dekoratif landing dan login adalah aset sendiri tanpa panggilan
+API: sumbernya TMDB image CDN (w342), dikonversi ke WebP, lalu ditanam
+sebagai data URI base64 di `js/poster-assets.js` (generated) supaya ikut
+push snapshot UTF-8. File WebP sumbernya di `img/posters/` tidak di-track
+git. Regenerasi: unduh poster w342 dari TMDB, konversi ke WebP dengan nama
+yang sama ke `img/posters/`, lalu jalankan
+`node tools/generate-poster-assets.mjs`.
+
 ### Upload poster manual
 
 Form isi manual bisa menerima file gambar poster (JPG/PNG/WebP, maks 5 MB,
@@ -148,3 +158,9 @@ Situs statis: Vercel, Netlify, atau GitHub Pages. Atur Site URL dan Redirect URL
 ---
 
 Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Poster contoh di landing dan halaman masuk (`img/posters/`, 10 poster WebP
+terkompresi) diambil dari TMDB (`image.tmdb.org/t/p/w342`): Parasite,
+Dune: Part Two, Interstellar, Inception, The Dark Knight, Pulp Fiction,
+Fight Club, Past Lives, Se7en, dan The Green Mile. Aset lokal ini dipakai
+supaya halaman depan dan login langsung hidup tanpa panggilan API.
