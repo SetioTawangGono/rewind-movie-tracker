@@ -9,6 +9,7 @@ import { validatePosterFile, choosePosterSource, formatFileSize } from '../logic
 import { uploadPoster, removePoster } from '../poster-upload.js';
 import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
+import { enhanceRail } from '../rail.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
@@ -199,6 +200,7 @@ export function initTambah(main, redirect) {
     section.querySelectorAll('button[data-i]').forEach((btn) => {
       btn.addEventListener('click', () => addFromSearch(found[Number(btn.dataset.i)], btn));
     });
+    enhanceRail(section.querySelector('.saran-grid'));
   }
 
   async function addFromSearch(r, btn) {

@@ -98,14 +98,14 @@ test('handleTmdbRequest details memanggil endpoint tv dan mengembalikan metadata
   const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1396, type: 'series' }, fn, 'SECRET');
   assert.equal(res.status, 200);
   assert.equal(res.json.metadata.total_seasons, 5);
-  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/tv/1396?language=id-ID');
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/tv/1396?language=id-ID&append_to_response=credits,videos');
 });
 
 test('handleTmdbRequest details film memakai endpoint movie', async () => {
   const fn = fakeFetch(200, { id: 27205, title: 'Inception', release_date: '2010-07-16' });
   const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 27205, type: 'film' }, fn, 'SECRET');
   assert.equal(res.status, 200);
-  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/27205?language=id-ID');
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/27205?language=id-ID&append_to_response=credits,videos');
   assert.equal(res.json.metadata.total_seasons, null);
 });
 
@@ -250,4 +250,42 @@ test('mapSearchResults rating null bila vote_average kosong atau 0', () => {
   ] });
   assert.equal(a.rating, null);
   assert.equal(b.rating, null);
+});
+
+test('details meminta credits+videos dan extras cast/sutradara/trailer resmi', async () => {
+  const { mapExtras } = await import('../../supabase/functions/_shared/tmdb.js');
+  const raw = {
+    runtime: 132,
+    credits: {
+      cast: Array.from({ length: 12 }, (_, i) => ({
+        name: `Pemeran ${i + 1}`, character: `Tokoh ${i + 1}`, profile_path: `/w${i}.jpg`,
+      })),
+      crew: [{ name: 'Produser', job: 'Producer' }, { name: 'Sutradara Asli', job: 'Director' }],
+    },
+    videos: { results: [
+      { site: 'Vimeo', type: 'Trailer', official: true, key: 'vimeo123' },
+      { site: 'YouTube', type: 'Trailer', official: false, key: 'fanmade1' },
+      { site: 'YouTube', type: 'Trailer', official: true, key: 'official1' },
+    ] },
+  };
+  const extras = mapExtras(raw, 'film');
+  assert.equal(extras.cast.length, 10);
+  assert.equal(extras.cast[0].profile_url, 'https://image.tmdb.org/t/p/w185/w0.jpg');
+  assert.equal(extras.director, 'Sutradara Asli');
+  assert.equal(extras.trailer_key, 'official1');
+  assert.equal(extras.runtime_minutes, 132);
+
+  const fn = fakeFetch(200, { id: 1, title: 'X', ...raw });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.match(fn.calls[0].url, /append_to_response=credits,videos/);
+  assert.equal(res.json.extras.trailer_key, 'official1');
+  assert.equal(res.json.metadata.cast, undefined);
+});
+
+test('mapExtras series: kreator, durasi episode, kosong aman', async () => {
+  const { mapExtras } = await import('../../supabase/functions/_shared/tmdb.js');
+  const extras = mapExtras({ created_by: [{ name: 'Kreator' }], episode_run_time: [47] }, 'series');
+  assert.equal(extras.director, 'Kreator');
+  assert.equal(extras.runtime_minutes, 47);
+  assert.deepEqual(mapExtras({}, 'film'), { cast: [], director: null, trailer_key: null, runtime_minutes: null });
 });

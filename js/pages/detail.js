@@ -3,7 +3,9 @@ import { getProfile } from '../profile.js';
 import { supabase } from '../supabase.js';
 import { ensureAvailability } from '../availability.js';
 import { ensureScores } from '../scores.js';
-import { fetchMetadata } from '../search.js';
+import { fetchDetails } from '../search.js';
+import { starClickValue, starState, ratingStarLabel } from '../logic/detail.js';
+import { enhanceRail } from '../rail.js';
 import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
 import { formatProgress } from '../logic/progress.js';
 import { showUndoToast } from '../ui/toast.js';
@@ -41,7 +43,6 @@ const STATUS_STAMP = {
   dihentikan: ['STOP', 'stamp--dropped'],
 };
 const KIND_LABEL = { subscription: 'Langganan', rent: 'Sewa', buy: 'Beli', free: 'Gratis' };
-const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const STARS = [1, 2, 3, 4, 5];
 
 function countryName(code) {
@@ -146,6 +147,20 @@ function renderScores(el, scores) {
   el.innerHTML = `<p class="eyebrow">Penilaian dunia luar</p><h2>Skor lengkap</h2>${rows.join('')}${quote}`;
 }
 
+/** Baris skor ringkas di hero: rating kamu + dunia luar, yang kosong hilang. */
+function heroScoresHtml(scores, rating) {
+  const items = [];
+  items.push(`<span class="hero-score hero-score--mine"><small>Rating kamu</small><b id="hero-rating-value">${rating == null ? '–' : rating}<i>/10</i></b></span>`);
+  if (scores?.imdb) items.push(`<span class="hero-score"><small>IMDb</small><b>${formatDecimalID(scores.imdb.rating)}<i>/10</i></b></span>`);
+  const rt = scores?.rottenTomatoes;
+  if (rt && (rt.tomatometer ?? rt.audienceScore) != null) {
+    items.push(`<span class="hero-score"><small>Rotten Tomatoes</small><b>${formatDecimalID(rt.tomatometer ?? rt.audienceScore, 0)}<i>%</i></b></span>`);
+  }
+  if (scores?.metacritic?.metascore != null) items.push(`<span class="hero-score"><small>Metacritic</small><b>${formatDecimalID(scores.metacritic.metascore, 0)}<i>/100</i></b></span>`);
+  if (scores?.letterboxd) items.push(`<span class="hero-score"><small>Letterboxd</small><b>${formatDecimalID(scores.letterboxd.rating)}<i>/5</i></b></span>`);
+  return items.join('');
+}
+
 /**
  * Isi halaman Detail untuk judul dari `?id=`.
  * @param {HTMLElement} main
@@ -164,10 +179,10 @@ export async function initDetail(main, redirect) {
         <div class="skeleton skel-line skel-line--short"></div>
       </div>
     </div></div>
-    <div class="detail ticket" aria-hidden="true"><div class="detail__side">
-      <div class="skeleton skel-line" style="width:120px;min-height:56px"></div>
-      <div class="skeleton skel-score-row"></div><div class="skeleton skel-score-row"></div>
-      <div class="skeleton skel-score-row"></div><div class="skeleton skel-score-row"></div>
+    <div class="detail-layout" aria-hidden="true"><div class="skel-stack">
+      <div class="skeleton skel-line" style="width:120px"></div>
+      <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+      <div class="skeleton skel-score-row"></div>
     </div><div class="skel-stack">
       <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
       <div class="skeleton skel-row"></div><div class="skeleton skel-btn"></div>
@@ -203,9 +218,12 @@ export async function initDetail(main, redirect) {
   }
 
   const name = escapeHtml(t.title);
-  const year = t.year == null ? '' : `<span>${t.year}</span>`;
-  const type = `<span class="chip chip--accent">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
-  const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(genreLabel(g))}</span>`).join('');
+  const metaParts = [
+    t.year,
+    TYPE_LABEL[t.type] ?? t.type,
+    t.type === 'series' && t.total_seasons != null ? `${t.total_seasons} season` : null,
+    (t.genres ?? []).map((g) => genreLabel(g)).join(', ') || null,
+  ].filter((part) => part != null && part !== '');
   const overviewLong = (t.overview ?? '').length > 280;
   const overview = t.overview
     ? `<div class="overview-fold${overviewLong ? '' : ' is-open'}" id="overview-fold">
@@ -216,13 +234,9 @@ export async function initDetail(main, redirect) {
 
   const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? [t.status, ''];
   main.innerHTML = `
-    <div class="page-head">
-      <div><p class="eyebrow">Detail arsip</p></div>
-      <div class="share-row">
-        <button class="btn btn--ghost" id="focus-btn" type="button" aria-pressed="false">Fokus</button>
-        <button class="btn btn--ghost" id="share-btn" type="button">Bagikan kartu</button>
-        <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
-      </div>
+    <div class="page-head detail-head">
+      <p class="eyebrow">Detail arsip</p>
+      <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
     <button class="btn focus-exit" id="focus-exit" type="button">Keluar fokus</button>
     <section class="detail-hero" id="detail-hero">
@@ -236,23 +250,39 @@ export async function initDetail(main, redirect) {
         <div class="detail-hero__body">
           <p class="eyebrow">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</p>
           <h1>${name}</h1>
-          <div class="detail__meta">${year}${type}${genres}</div>
-          ${overview}
+          <p class="detail-hero__meta">${metaParts.map((part) => escapeHtml(String(part))).join(' · ')}<span id="meta-runtime"></span></p>
+          <div class="hero-scores" id="hero-scores">${heroScoresHtml(t.scores ?? null, t.rating)}</div>
           <p class="detail-hero__progress" id="hero-progress">${t.type === 'series' ? escapeHtml(formatProgress(t)) : ''}</p>
+          <div class="detail-hero__actions">
+            ${t.type === 'series'
+              ? '<button class="btn js-plus-episode" type="button">+1 episode</button>'
+              : `<button class="btn" id="hero-done" type="button" ${t.status === 'selesai' ? 'disabled' : ''}>${t.status === 'selesai' ? 'Sudah tamat' : 'Tandai selesai'}</button>`}
+            <button class="btn btn--ghost" id="share-btn" type="button">Bagikan kartu</button>
+            <button class="btn btn--ghost" id="focus-btn" type="button" aria-pressed="false">Fokus</button>
+          </div>
         </div>
       </div>
     </section>
-    <div class="detail ticket">
-      <div class="detail__side">
-        <div class="detail__rating-big">
-          <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
-          <span class="detail__rating-big-label">dari 10 · rating kamu</span>
-        </div>
-        <section id="scores" class="scores" hidden></section>
-        <section id="availability" class="detail__avail"></section>
-      </div>
-      <div class="stack">
 
+    <div class="detail-layout">
+      <div class="detail-main stack stack--lg">
+        <section class="detail-block">
+          <p class="eyebrow">Sinopsis</p>
+          ${overview}
+        </section>
+        <section class="detail-block" id="cast-block" hidden>
+          <p class="eyebrow">Sutradara &amp; pemeran</p>
+          <p class="detail-director" id="director-line" hidden></p>
+          <div class="cast-rail" id="cast-rail" role="list" aria-label="Pemeran"></div>
+        </section>
+        <section class="detail-block" id="trailer-block" hidden>
+          <p class="eyebrow">Trailer resmi</p>
+          <div class="trailer" id="trailer"></div>
+        </section>
+      </div>
+
+      <aside class="arsip-panel" aria-label="Arsipku">
+        <p class="eyebrow">Arsipku</p>
         <div class="field">
           <span>Status</span>
           <div class="filter-chips" id="status-chips" role="group" aria-label="Status">
@@ -263,25 +293,14 @@ export async function initDetail(main, redirect) {
         </div>
 
         <div class="field">
-          <span>Rating</span>
-          <div class="stars" role="group" aria-label="Rating bintang">
+          <span>Rating kamu</span>
+          <div class="stars" role="group" aria-label="Rating bintang, klik separuh bintang untuk setengah">
             ${STARS.map((n) =>
-              `<button class="star" type="button" data-star="${n}" aria-pressed="${t.rating != null && t.rating >= n * 2}" aria-label="${n} dari 5 bintang">★</button>`
+              `<button class="star" type="button" data-star="${n}" data-state="${starState(t.rating, n)}" aria-pressed="${starState(t.rating, n) !== 'empty'}" aria-label="${n} bintang, separuh kiri setengah">★</button>`
             ).join('')}
-            <span class="muted" id="star-label">${t.rating == null ? 'Belum dinilai' : `${t.rating}/10`}</span>
+            <span class="muted" id="star-label">${escapeHtml(ratingStarLabel(t.rating) ?? 'Belum dinilai')}</span>
+            <button class="stars__clear" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
           </div>
-          <div class="rating-pills" role="group" aria-label="Rating angka">
-            ${RATINGS.map((n) =>
-              `<button class="rating-pill" type="button" data-rating="${n}" aria-pressed="${t.rating === n}">${n}</button>`
-            ).join('')}
-            <button class="btn btn--ghost btn--pill" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="notes">Catatan</label>
-          <textarea class="textarea" id="notes" placeholder="Tulis kesanmu, tersimpan otomatis…">${escapeHtml(t.notes ?? '')}</textarea>
-          <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
         </div>
 
         ${
@@ -306,18 +325,28 @@ export async function initDetail(main, redirect) {
                   </div>
                   ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
                 </div>
-                <button class="btn detail__plus" type="button" id="plus-episode">+1 episode</button>
+                <button class="btn detail__plus js-plus-episode" type="button">+1 episode</button>
               </div>`
             : ''
         }
 
-        <div class="ticket__perf" aria-hidden="true"></div>
-        <div class="row">
+        <div class="field">
+          <label for="notes">Catatan</label>
+          <textarea class="textarea" id="notes" placeholder="Tulis kesanmu, tersimpan otomatis…">${escapeHtml(t.notes ?? '')}</textarea>
+          <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="arsip-panel__foot">
           <button class="btn" id="save" type="button">Simpan</button>
           <button class="btn btn--danger" id="delete" type="button">Hapus</button>
           <span class="toast" id="toast" role="status" aria-live="polite" hidden></span>
         </div>
-      </div>
+      </aside>
+    </div>
+
+    <div class="detail-bottom">
+      <section id="scores" class="scores detail-card" hidden></section>
+      <section id="availability" class="detail__avail detail-card"></section>
     </div>
   `;
 
@@ -397,43 +426,38 @@ export async function initDetail(main, redirect) {
 
   let rating = t.rating;
 
-  function syncRating() {
-    main.querySelectorAll('[data-rating]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(Number(btn.dataset.rating) === rating));
-    });
-    main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
-    const big = main.querySelector('#rating-big-value');
-    if (big) big.textContent = rating == null ? '–' : String(rating);
+  function paintStars(value) {
     main.querySelectorAll('[data-star]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(rating != null && rating >= Number(btn.dataset.star) * 2));
+      const state = starState(value, Number(btn.dataset.star));
+      btn.dataset.state = state;
+      btn.setAttribute('aria-pressed', String(state !== 'empty'));
     });
     const label = main.querySelector('#star-label');
-    if (label) label.textContent = rating == null ? 'Belum dinilai' : `${rating}/10`;
+    if (label) label.textContent = ratingStarLabel(value) ?? 'Belum dinilai';
+  }
+
+  function syncRating() {
+    paintStars(rating);
+    main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
+    const heroValue = main.querySelector('#hero-rating-value');
+    if (heroValue) heroValue.innerHTML = `${rating == null ? '–' : rating}<i>/10</i>`;
   }
 
   main.querySelectorAll('[data-star]').forEach((btn) => {
     const n = Number(btn.dataset.star);
-    btn.addEventListener('mouseenter', () => {
-      main.querySelectorAll('[data-star]').forEach((b) => {
-        b.classList.toggle('is-hover', Number(b.dataset.star) <= n);
-      });
-    });
-    btn.addEventListener('mouseleave', () => {
-      main.querySelectorAll('[data-star]').forEach((b) => b.classList.remove('is-hover'));
-    });
-    btn.addEventListener('focus', () => btn.dispatchEvent(new Event('mouseenter')));
-    btn.addEventListener('blur', () => btn.dispatchEvent(new Event('mouseleave')));
-    btn.addEventListener('click', () => {
-      const value = n * 2;
+    const valueAt = (e) => {
+      const rect = btn.getBoundingClientRect();
+      const fraction = rect.width ? (e.clientX - rect.left) / rect.width : 1;
+      return starClickValue(n, fraction);
+    };
+    btn.addEventListener('mousemove', (e) => paintStars(valueAt(e)));
+    btn.addEventListener('mouseleave', () => paintStars(rating));
+    btn.addEventListener('focus', () => paintStars(n * 2));
+    btn.addEventListener('blur', () => paintStars(rating));
+    btn.addEventListener('click', (e) => {
+      // Keyboard (detail 0) = bintang penuh; klik yang sama lagi = hapus.
+      const value = e.detail === 0 ? n * 2 : valueAt(e);
       rating = rating === value ? null : value;
-      syncRating();
-    });
-  });
-
-  main.querySelectorAll('[data-rating]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const n = Number(btn.dataset.rating);
-      rating = rating === n ? null : n;
       syncRating();
     });
   });
@@ -456,6 +480,11 @@ export async function initDetail(main, redirect) {
   }
 
   function syncStatusUi(pop = false) {
+    const heroDone = main.querySelector('#hero-done');
+    if (heroDone) {
+      heroDone.disabled = currentStatus === 'selesai';
+      heroDone.textContent = currentStatus === 'selesai' ? 'Sudah tamat' : 'Tandai selesai';
+    }
     main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
       chip.setAttribute('aria-pressed', String(chip.dataset.status === currentStatus));
     });
@@ -467,30 +496,31 @@ export async function initDetail(main, redirect) {
     }
   }
 
+  async function changeStatus(next) {
+    if (next === currentStatus) return;
+    const prev = currentStatus;
+    currentStatus = next;
+    syncStatusUi(true);
+    if (next === 'selesai' && prev !== 'selesai') {
+      celebrateDone(main.querySelector('#status-stamp'));
+      playProjectorClick();
+    }
+    try {
+      const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
+      t = await updateTitle(t.id, patch);
+      currentStatus = t.status;
+      syncStatusUi(false);
+    } catch (err) {
+      currentStatus = prev;
+      syncStatusUi(false);
+      if (redirect && handleAuthError(err, redirect)) return;
+      showToast('Gagal mengganti status', true);
+    }
+  }
   main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
-    chip.addEventListener('click', async () => {
-      const next = chip.dataset.status;
-      if (next === currentStatus) return;
-      const prev = currentStatus;
-      currentStatus = next;
-      syncStatusUi(true);
-      if (next === 'selesai' && prev !== 'selesai') {
-        celebrateDone(main.querySelector('#status-stamp'));
-        playProjectorClick();
-      }
-      try {
-        const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
-        t = await updateTitle(t.id, patch);
-        currentStatus = t.status;
-        syncStatusUi(false);
-      } catch (err) {
-        currentStatus = prev;
-        syncStatusUi(false);
-        if (redirect && handleAuthError(err, redirect)) return;
-        showToast('Gagal mengganti status', true);
-      }
-    });
+    chip.addEventListener('click', () => changeStatus(chip.dataset.status));
   });
+  main.querySelector('#hero-done')?.addEventListener('click', () => changeStatus('selesai'));
 
   // Stepper + +1 episode: optimistic, debounce, rollback, toast Urungkan.
   const heroProgress = main.querySelector('#hero-progress');
@@ -539,13 +569,13 @@ export async function initDetail(main, redirect) {
       }
     });
   });
-  main.querySelector('#plus-episode')?.addEventListener('click', () => {
+  main.querySelectorAll('.js-plus-episode').forEach((btn) => btn.addEventListener('click', () => {
     playProjectorClick();
     applyProgress(
       { current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, 1) },
       { toastUndo: true },
     );
-  });
+  }));
   [seasonEl, episodeEl].forEach((el) => {
     el?.addEventListener('change', () => {
       applyProgress({
@@ -581,12 +611,7 @@ export async function initDetail(main, redirect) {
       t = await updateTitle(t.id, patch);
       savedNotes = notesEl.value;
       currentStatus = t.status;
-      const stampEl = main.querySelector('#status-stamp');
-      if (stampEl) {
-        const [label, cls] = STATUS_STAMP[t.status] ?? [t.status, ''];
-        stampEl.textContent = label;
-        stampEl.className = `stamp ${cls}`;
-      }
+      syncStatusUi(false);
       showToast('Tersimpan', false);
       if (t.status === 'selesai' && prevSavedStatus !== 'selesai') {
         celebrateDone(main.querySelector('#status-stamp'));
@@ -615,16 +640,56 @@ export async function initDetail(main, redirect) {
     }
   });
 
-  // Backdrop hero dari TMDB details; gagal/manual = ambient poster tetap tampil.
+  // Backdrop + cast/sutradara/trailer dari TMDB details (extras).
+  // Function live lama tanpa extras: bagian itu sembunyi, halaman tetap utuh.
   if (t.tmdb_id != null) {
-    fetchMetadata((name, body) => supabase.functions.invoke(name, { body }), t.tmdb_id, t.type)
-      .then((meta) => {
-        if (!meta?.backdrop_url) return;
-        const hero = main.querySelector('#detail-hero');
-        const ambient = hero?.querySelector('.detail-hero__ambient img');
-        if (ambient) {
-          ambient.src = meta.backdrop_url;
-          hero.classList.add('has-backdrop');
+    fetchDetails((name, body) => supabase.functions.invoke(name, { body }), t.tmdb_id, t.type)
+      .then(({ metadata: meta, extras }) => {
+        if (meta?.backdrop_url) {
+          const hero = main.querySelector('#detail-hero');
+          const ambient = hero?.querySelector('.detail-hero__ambient img');
+          if (ambient) {
+            ambient.src = meta.backdrop_url;
+            hero.classList.add('has-backdrop');
+          }
+        }
+        if (!extras) return;
+        if (extras.runtime_minutes) {
+          const runtimeEl = main.querySelector('#meta-runtime');
+          if (runtimeEl) runtimeEl.textContent = ` · ${formatRuntimeID(extras.runtime_minutes)}${t.type === 'series' ? '/episode' : ''}`;
+        }
+        const cast = Array.isArray(extras.cast) ? extras.cast : [];
+        if (extras.director || cast.length) {
+          const block = main.querySelector('#cast-block');
+          if (extras.director) {
+            const line = main.querySelector('#director-line');
+            line.hidden = false;
+            line.innerHTML = `<span>${t.type === 'series' ? 'Kreator' : 'Sutradara'}</span> <b>${escapeHtml(extras.director)}</b>`;
+          }
+          main.querySelector('#cast-rail').innerHTML = cast.map((person) => `
+            <article class="cast-card" role="listitem">
+              ${person.profile_url
+                ? `<img src="${escapeHtml(person.profile_url)}" alt="" loading="lazy">`
+                : `<span class="cast-card__initial" aria-hidden="true">${escapeHtml(person.name.trim().charAt(0) || '?')}</span>`}
+              <span class="cast-card__name">${escapeHtml(person.name)}</span>
+              ${person.character ? `<span class="cast-card__char">${escapeHtml(person.character)}</span>` : ''}
+            </article>`).join('');
+          block.hidden = false;
+          enhanceRail(main.querySelector('#cast-rail'));
+        }
+        if (extras.trailer_key) {
+          const block = main.querySelector('#trailer-block');
+          const trailer = main.querySelector('#trailer');
+          trailer.innerHTML = `
+            <button class="trailer__facade" type="button" aria-label="Putar trailer resmi di YouTube">
+              <img src="https://i.ytimg.com/vi/${escapeHtml(extras.trailer_key)}/hqdefault.jpg" alt="" loading="lazy">
+              <span class="trailer__play" aria-hidden="true">▶</span>
+              <span class="trailer__label">Tonton trailer</span>
+            </button>`;
+          block.hidden = false;
+          trailer.querySelector('.trailer__facade').addEventListener('click', () => {
+            trailer.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="Trailer resmi ${name}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+          });
         }
       })
       .catch(() => {});
@@ -637,6 +702,7 @@ export async function initDetail(main, redirect) {
       if (hasAnyScore(t.scores) && !isScoresStale(t, new Date())) {
         latestScores = t.scores;
         renderScores(scoresEl, t.scores);
+        main.querySelector('#hero-scores').innerHTML = heroScoresHtml(t.scores, rating);
         return;
       }
       scoresEl.hidden = false;
@@ -652,6 +718,7 @@ export async function initDetail(main, redirect) {
       );
       latestScores = scores;
       renderScores(scoresEl, scores);
+      main.querySelector('#hero-scores').innerHTML = heroScoresHtml(scores, rating);
     } catch {
       scoresEl.hidden = true;
       scoresEl.innerHTML = '';

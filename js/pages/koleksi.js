@@ -7,6 +7,7 @@ import { handleAuthError } from '../guard.js';
 import { collectGenres } from '../logic/polish.js';
 import { mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
+import { enhanceRail } from '../rail.js';
 import { attachPosterMorph } from '../ui/poster-morph.js';
 import { KOLEKSI_STATE_KEY, serializeKoleksiState, parseKoleksiState } from '../logic/polish2.js';
 
@@ -159,6 +160,7 @@ export async function initKoleksi(main, redirect) {
     });
   }
 
+  main.querySelectorAll('.chip-rail').forEach((el) => enhanceRail(el, { arrows: false }));
   chipGroup(main.querySelector('#type'), '.filter-chip');
   chipGroup(statusChips, '.filter-chip');
   chipGroup(genreChips, '.filter-chip');

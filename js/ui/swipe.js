@@ -46,7 +46,8 @@ export function attachSwipe(card, { onPlus, onDone }) {
   }
 
   card.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Mouse dipakai drag rel desktop (js/rail.js); geser kartu khusus sentuh/pen.
+    if (e.pointerType === 'mouse') return;
     if (e.target.closest('button')) return;
     startX = e.clientX;
     startY = e.clientY;

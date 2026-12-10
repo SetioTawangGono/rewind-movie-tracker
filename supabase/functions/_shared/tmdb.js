@@ -21,6 +21,7 @@
 const API_BASE = 'https://api.themoviedb.org/3';
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
 const BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
+const PROFILE_BASE = 'https://image.tmdb.org/t/p/w185';
 
 /**
  * @param {string|undefined|null} date
@@ -87,6 +88,45 @@ export function mapDetails(raw, type) {
   };
 }
 
+/**
+ * Ekstra halaman detail dari append_to_response=credits,videos.
+ * Terpisah dari Metadata supaya insert koleksi tidak membawa kolom asing.
+ * @param {any} raw
+ * @param {TitleType} type
+ * @returns {{cast: {name: string, character: string|null, profile_url: string|null}[],
+ *            director: string|null, trailer_key: string|null,
+ *            runtime_minutes: number|null}}
+ */
+export function mapExtras(raw, type) {
+  const cast = (raw.credits?.cast ?? []).slice(0, 10).map((person) => ({
+    name: person.name ?? '',
+    character: person.character || null,
+    profile_url: person.profile_path ? PROFILE_BASE + person.profile_path : null,
+  })).filter((person) => person.name);
+
+  const crew = raw.credits?.crew ?? [];
+  const director =
+    crew.find((person) => person.job === 'Director')?.name ??
+    (type === 'series' ? raw.created_by?.[0]?.name ?? null : null);
+
+  const videos = (raw.videos?.results ?? []).filter(
+    (v) => v.site === 'YouTube' && typeof v.key === 'string' && /^[\w-]{6,20}$/.test(v.key),
+  );
+  const trailer =
+    videos.find((v) => v.type === 'Trailer' && v.official) ??
+    videos.find((v) => v.type === 'Trailer') ??
+    videos.find((v) => v.type === 'Teaser' && v.official) ??
+    null;
+
+  const runtime = type === 'film' ? raw.runtime : raw.episode_run_time?.[0];
+  return {
+    cast,
+    director: director || null,
+    trailer_key: trailer?.key ?? null,
+    runtime_minutes: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
+  };
+}
+
 function badRequest() {
   return { status: 400, json: { error: 'bad_request' } };
 }
@@ -109,7 +149,7 @@ export async function handleTmdbRequest(body, fetchFn, token) {
     if (!Number.isInteger(tmdbId) || tmdbId <= 0) return badRequest();
     if (body.type !== 'film' && body.type !== 'series') return badRequest();
     const kind = body.type === 'film' ? 'movie' : 'tv';
-    url = `${API_BASE}/${kind}/${tmdbId}?language=id-ID`;
+    url = `${API_BASE}/${kind}/${tmdbId}?language=id-ID&append_to_response=credits,videos`;
   } else if (body?.mode === 'now_playing') {
     url = `${API_BASE}/movie/now_playing?language=id-ID&region=ID`;
   } else if (body?.mode === 'trending') {
@@ -151,5 +191,5 @@ export async function handleTmdbRequest(body, fetchFn, token) {
   if (body.mode === 'recommendations') {
     return { status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } };
   }
-  return { status: 200, json: { metadata: mapDetails(data, body.type) } };
+  return { status: 200, json: { metadata: mapDetails(data, body.type), extras: mapExtras(data, body.type) } };
 }

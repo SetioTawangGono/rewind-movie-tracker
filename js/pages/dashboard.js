@@ -18,6 +18,7 @@ import { handleAuthError } from '../guard.js';
 import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { countUpValue, formatNumberID } from '../logic/polish.js';
+import { enhanceRail } from '../rail.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -276,6 +277,7 @@ export async function initDashboard(main, redirect) {
   mountEmptyPosters(main);
   attachPosterGlow(main);
   attachPosterMorph(main);
+  main.querySelectorAll('.rail').forEach((el) => enhanceRail(el));
 
   const byId = new Map(titles.map((t) => [t.id, t]));
   const invoke = (name, body) => supabase.functions.invoke(name, { body });
@@ -418,6 +420,7 @@ export async function initDashboard(main, redirect) {
       </article>`).join('')}</div>`;
     section.hidden = false;
     attachPosterGlow(section);
+    enhanceRail(rail.querySelector('.rail'));
     rail.querySelectorAll('[data-arsip]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const r = found[Number(btn.dataset.arsip)];

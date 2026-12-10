@@ -100,6 +100,25 @@ export async function fetchMetadata(invoke, tmdb_id, type) {
 }
 
 /**
+ * Details + ekstra halaman detail (cast, sutradara, trailer YouTube resmi,
+ * durasi). Function live versi lama tidak mengembalikan extras:
+ * hasilnya null dan bagian cast/trailer sembunyi diam-diam.
+ * @param {(name: string, body: object) => Promise<{data?: any, error?: any}>} invoke
+ * @param {number} tmdb_id
+ * @param {TitleType} type
+ * @returns {Promise<{metadata: Metadata|null, extras: object|null}>}
+ */
+export async function fetchDetails(invoke, tmdb_id, type) {
+  try {
+    const { data, error } = await invoke('search-titles', { mode: 'details', tmdb_id, type });
+    if (error) return { metadata: null, extras: null };
+    return { metadata: data?.metadata ?? null, extras: data?.extras ?? null };
+  } catch {
+    return { metadata: null, extras: null };
+  }
+}
+
+/**
  * @param {'duplicate'|'rate_limited'|'upstream'|'unknown'} code
  * @returns {string}
  */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runSearch, fetchMetadata, errorMessage } from '../js/search.js';
+import { runSearch, fetchMetadata, fetchDetails, errorMessage } from '../js/search.js';
 
 test('runSearch sukses mengembalikan hasil', async () => {
   const ok = await runSearch(async () => ({ data: { results: [{ tmdb_id: 1 }] } }), 'dark');
@@ -90,4 +90,14 @@ test('runRecommendations input tidak valid tidak memanggil invoke', async () => 
   assert.deepEqual(await runRecommendations(invoke, 0, 'film'), { results: [], error: null });
   assert.deepEqual(await runRecommendations(invoke, 1396, 'person'), { results: [], error: null });
   assert.equal(calls, 0);
+});
+
+test('fetchDetails mengembalikan extras, function lama tanpa extras aman', async () => {
+  const baru = await fetchDetails(async () => ({ data: { metadata: { tmdb_id: 1 }, extras: { cast: [] } } }), 1, 'film');
+  assert.equal(baru.metadata.tmdb_id, 1);
+  assert.deepEqual(baru.extras, { cast: [] });
+  const lama = await fetchDetails(async () => ({ data: { metadata: { tmdb_id: 1 } } }), 1, 'film');
+  assert.equal(lama.extras, null);
+  const gagal = await fetchDetails(async () => { throw new Error('jaringan'); }, 1, 'film');
+  assert.deepEqual(gagal, { metadata: null, extras: null });
 });
