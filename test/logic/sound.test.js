@@ -8,6 +8,12 @@ import {
   shouldPlay,
   stepperRhythm,
   extraLayer,
+  LEVEL_BOOST,
+  MAX_CONCURRENT_SOUNDS,
+  MAX_PER_KIND,
+  voiceScale,
+  canStartSound,
+  pruneVoices,
 } from '../../js/logic/sound.js';
 
 test('preferensi: tersimpan dihormati, belum memilih = ON', () => {
@@ -90,4 +96,46 @@ test('stepper beruntun membentuk ritme, jeda mengulang', () => {
 test('lapisan ekstra hanya sesekali', () => {
   assert.equal(extraLayer(() => 0.1), true);
   assert.equal(extraLayer(() => 0.9), false);
+});
+
+test('level dasar: klik tunggal jelas terdengar, tidak keras', () => {
+  // Puncak klik kayu = nada 0,045 + noise 0,012 sebelum pengali.
+  const clickPeak = (0.045 + 0.012) * LEVEL_BOOST;
+  assert.ok(clickPeak >= 0.12, `puncak klik ${clickPeak} terlalu kecil`);
+  assert.ok(clickPeak <= 0.25, `puncak klik ${clickPeak} terlalu keras`);
+  // Bunyi terkeras (thud stempel) tetap di bawah ambang kompresor.
+  assert.ok(0.075 * LEVEL_BOOST < 0.3);
+});
+
+test('normalisasi daya: bunyi pertama penuh, spam tidak membesar', () => {
+  assert.equal(voiceScale(0), 1);
+  assert.ok(Math.abs(voiceScale(1) - 1 / 2 ** 0.75) < 1e-9);
+  assert.ok(voiceScale(2) < voiceScale(1));
+  assert.ok(voiceScale(5) < voiceScale(2));
+  // Jumlah puncak semua voice bersamaan jauh di bawah penjumlahan
+  // linear (yang bikin spam lama-lama jadi besar).
+  let sum = 0;
+  for (let active = 0; active < MAX_CONCURRENT_SOUNDS; active++) {
+    sum += voiceScale(active);
+  }
+  assert.ok(sum < MAX_CONCURRENT_SOUNDS * 0.55, `total spam ${sum} masih membesar`);
+});
+
+test('batas voice bersamaan dan sejenis', () => {
+  assert.equal(canStartSound(0, 0), true);
+  assert.equal(canStartSound(MAX_CONCURRENT_SOUNDS - 1, 0), true);
+  assert.equal(canStartSound(MAX_CONCURRENT_SOUNDS, 0), false);
+  assert.equal(canStartSound(0, MAX_PER_KIND - 1), true);
+  assert.equal(canStartSound(0, MAX_PER_KIND), false);
+});
+
+test('voice yang ekornya lewat dibuang dari hitungan', () => {
+  const voices = [
+    { kind: 'click', endsAt: 900 },
+    { kind: 'star', endsAt: 1500 },
+    { kind: 'done', endsAt: 1000 },
+  ];
+  assert.deepEqual(pruneVoices(voices, 1000).map((v) => v.kind), ['star']);
+  assert.equal(pruneVoices(voices, 2000).length, 0);
+  assert.equal(pruneVoices([], 1000).length, 0);
 });
