@@ -1,6 +1,7 @@
 import { initTheme } from './theme.js';
 import { escapeHtml } from '../logic/escape.js';
 import { initSearchPalette } from './search-palette.js';
+import { attachGlobalSounds } from './sound.js';
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard.html'],
@@ -42,6 +43,7 @@ function navLinks(active) {
 
 export function renderShell(active) {
   initTheme();
+  attachGlobalSounds();
 
   const root = document.getElementById('app');
   root.className = 'app';

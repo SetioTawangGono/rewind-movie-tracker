@@ -1,4 +1,5 @@
 import { swipeAction, swipeProgress, SWIPE_THRESHOLD } from '../logic/polish2.js';
+import { playSwipeTick } from './sound.js';
 
 /**
  * Geser kartu rel dashboard (HP): kanan = +1 episode, kiri = tandai tamat.
@@ -23,6 +24,7 @@ export function attachSwipe(card, { onPlus, onDone }) {
   let locked = null; // 'h' | 'v' | null
   let dragging = false;
   let suppressClick = false;
+  let crossedThreshold = false;
 
   function paint() {
     inner.style.transform = dx ? `translateX(${dx}px)` : '';
@@ -38,6 +40,7 @@ export function attachSwipe(card, { onPlus, onDone }) {
     dx = 0;
     locked = null;
     dragging = false;
+    crossedThreshold = false;
     inner.classList.toggle('swipe-inner--settle', animate);
     paint();
     if (animate) {
@@ -72,6 +75,10 @@ export function attachSwipe(card, { onPlus, onDone }) {
     // Redaman lembut melewati ambang supaya terasa ada ujungnya.
     const over = Math.abs(mx) - SWIPE_THRESHOLD;
     dx = over > 0 ? Math.sign(mx) * (SWIPE_THRESHOLD + over * 0.35) : mx;
+    // Klik taktil sekali saat melewati ambang, reset bila mundur lagi.
+    const crossed = Math.abs(mx) >= SWIPE_THRESHOLD;
+    if (crossed && !crossedThreshold) playSwipeTick();
+    crossedThreshold = crossed;
     paint();
   });
 

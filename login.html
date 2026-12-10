@@ -107,6 +107,9 @@
   <script type="module">
     import { applyPosterAssets } from './js/poster-assets.js';
     import { getSession, signIn, signUp } from './js/auth.js';
+    import { attachGlobalSounds, playChip, playError, playLogin, playToastSuccess } from './js/ui/sound.js';
+
+    attachGlobalSounds();
 
     applyPosterAssets();
     import { redirectIfSignedIn } from './js/guard.js';
@@ -131,8 +134,8 @@
       errorEl.hidden = true;
     }
 
-    tabMasuk.addEventListener('click', () => setMode('masuk'));
-    tabDaftar.addEventListener('click', () => setMode('daftar'));
+    tabMasuk.addEventListener('click', () => { playChip(); setMode('masuk'); });
+    tabDaftar.addEventListener('click', () => { playChip(); setMode('daftar'); });
     setMode(mode);
 
     const ERROR_MESSAGES = {
@@ -145,6 +148,7 @@
     };
 
     function showError(text) {
+      playError();
       errorEl.textContent = text;
       errorEl.hidden = false;
     }
@@ -186,12 +190,15 @@
       }
 
       if (result.needsConfirm) {
+        playToastSuccess();
         setMode('masuk');
-        showError('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
+        errorEl.textContent = 'Akun dibuat. Cek email untuk konfirmasi, lalu masuk.';
+        errorEl.hidden = false;
         return;
       }
 
-      redirect('dashboard.html');
+      playLogin();
+      setTimeout(() => redirect('dashboard.html'), 420);
     });
     /* Parallax poster mengikuti mouse, desktop saja */
     const wrap = document.querySelector('.auth-wrap');

@@ -47,9 +47,9 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, list
         <div class="field">
           <label class="sound-toggle">
             <input type="checkbox" id="sound-toggle">
-            <span>Suara ketuk proyektor saat +1 episode dan tandai tamat</span>
+            <span>Efek suara</span>
           </label>
-          <span class="muted">Sangat pelan, bawaan mati. Pilihan tersimpan di perangkat ini.</span>
+          <span class="muted">Ketuk proyektor, kertas arsip, dan denting emas yang sangat pelan di setiap aksi. Pilihan tersimpan di perangkat ini.</span>
         </div>
         <p class="form-error" id="settings-error" role="alert" hidden></p>
         <div><button class="btn" id="settings-save" type="submit">Simpan</button></div>

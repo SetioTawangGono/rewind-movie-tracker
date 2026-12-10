@@ -10,6 +10,7 @@ import { attachPosterGlow } from '../ui/poster-glow.js';
 import { enhanceRail } from '../rail.js';
 import { attachPosterMorph } from '../ui/poster-morph.js';
 import { KOLEKSI_STATE_KEY, serializeKoleksiState, parseKoleksiState } from '../logic/polish2.js';
+import { playChip } from '../ui/sound.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -152,6 +153,7 @@ export async function initKoleksi(main, redirect) {
   function chipGroup(container, selector) {
     container.querySelectorAll(selector).forEach((chip) => {
       chip.addEventListener('click', () => {
+        playChip();
         container.querySelectorAll(selector).forEach((c) => {
           c.setAttribute('aria-pressed', String(c === chip));
         });

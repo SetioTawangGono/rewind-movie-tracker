@@ -1,4 +1,5 @@
 import { isDragExceeded, railEdges, wheelScrollAmount } from './logic/rail.js';
+import { playRailArrow } from './ui/sound.js';
 
 /**
  * Rel horizontal yang enak di desktop, dipakai semua rel:
@@ -45,6 +46,7 @@ export function enhanceRail(el, { arrows = true } = {}) {
       btn.setAttribute('aria-label', label);
       btn.innerHTML = `<span aria-hidden="true">${glyph}</span>`;
       btn.addEventListener('click', () => {
+        playRailArrow(dir === 'prev' ? -1 : 1);
         el.scrollBy({ left: (dir === 'prev' ? -1 : 1) * page(), behavior: reduced() ? 'auto' : 'smooth' });
       });
       wrap.appendChild(btn);
