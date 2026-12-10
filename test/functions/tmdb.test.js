@@ -218,3 +218,36 @@ test('mapSearchResults fallbackType tidak meloloskan person', () => {
   );
   assert.deepEqual(r.map((x) => x.tmdb_id), [2]);
 });
+
+test('mapDetails menyertakan backdrop_url w1280 atau null', () => {
+  const withBackdrop = mapDetails(
+    { id: 1, title: 'X', release_date: '2020-01-01', poster_path: '/p.jpg', backdrop_path: '/b.jpg', genres: [] },
+    'film',
+  );
+  assert.equal(withBackdrop.backdrop_url, 'https://image.tmdb.org/t/p/w1280/b.jpg');
+  const without = mapDetails({ id: 1, title: 'X', genres: [] }, 'film');
+  assert.equal(without.backdrop_url, null);
+});
+
+test('handleTmdbRequest now_playing region ID, fallback film, maks 10, rating ikut', async () => {
+  const results = Array.from({ length: 14 }, (_, i) => ({
+    id: i + 1, title: `Film ${i + 1}`, release_date: '2026-12-01',
+    poster_path: `/p${i}.jpg`, overview: '', vote_average: 7.5,
+  }));
+  const fn = fakeFetch(200, { results });
+  const res = await handleTmdbRequest({ mode: 'now_playing' }, fn, 'SECRET');
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/now_playing?language=id-ID&region=ID');
+  assert.equal(res.status, 200);
+  assert.equal(res.json.results.length, 10);
+  assert.equal(res.json.results[0].type, 'film');
+  assert.equal(res.json.results[0].rating, 7.5);
+});
+
+test('mapSearchResults rating null bila vote_average kosong atau 0', () => {
+  const [a, b] = mapSearchResults({ results: [
+    { id: 1, media_type: 'movie', title: 'A', vote_average: 0 },
+    { id: 2, media_type: 'movie', title: 'B' },
+  ] });
+  assert.equal(a.rating, null);
+  assert.equal(b.rating, null);
+});

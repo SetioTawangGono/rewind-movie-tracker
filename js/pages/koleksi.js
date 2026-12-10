@@ -54,7 +54,7 @@ export async function initKoleksi(main, redirect) {
   `;
 
   const grid = main.querySelector('#grid');
-  grid.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat koleksi…</div>';
+  grid.innerHTML = '<div class="skel-grid" role="status" aria-label="Memuat koleksi">' + '<div class="skeleton skel-poster"></div>'.repeat(10) + '</div>';
   const q = main.querySelector('#q');
   const statusChips = main.querySelector('#status');
   const genre = main.querySelector('#genre');

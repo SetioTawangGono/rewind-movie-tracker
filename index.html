@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="light">
+<html lang="id" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,122 +11,261 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .landing { max-width: 1120px; margin: 0 auto; padding: 0 var(--s4); }
-    .landing__top {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: var(--s3); padding: var(--s4) 0;
-      border-bottom: 2px solid var(--ink);
+    html { background: #0A0A0C; }
+    .landing { overflow-x: clip; }
+    .landing__nav {
+      position: fixed; inset: 0 0 auto; z-index: 50;
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      backdrop-filter: blur(16px) saturate(160%);
+      border-bottom: 1px solid var(--line);
     }
-    .landing__hero {
-      display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--s6);
-      align-items: center; padding: var(--s7) 0 var(--s6);
+    .landing__nav-inner {
+      max-width: 1200px; margin: 0 auto; padding: var(--s3) var(--s4);
+      display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
     }
-    .landing__hero h1 { font-size: 48px; max-width: 12ch; }
-    .landing__hero h1 em { font-style: italic; color: var(--stamp-text); }
-    .landing__hero p { font-size: 18px; color: var(--ink-soft); max-width: 46ch; }
-    .landing__actions { flex-wrap: wrap; margin-top: var(--s4); }
-    /* Kliping contoh arsip: murni tipografi kertas, bukan tangkapan desain lama */
-    .landing__clipboard { position: relative; min-height: 360px; }
-    .landing__clip {
-      margin: 0; position: absolute; width: 168px; background: #fff;
-      border: 1px solid var(--line); box-shadow: var(--shadow);
-      padding: 8px 8px 0;
+    .btn--glass {
+      background: rgba(255,255,255,0.06); color: var(--text-warm);
+      border: 1px solid var(--line-strong);
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
+      backdrop-filter: blur(12px) saturate(150%);
     }
-    .landing__clip-art {
-      aspect-ratio: 2/3; display: flex; align-items: flex-end; padding: var(--s3);
-      color: #fff; font-family: var(--font-display); font-weight: 900;
-      font-size: 20px; line-height: 1.1;
+    .btn--glass:hover { background: rgba(255,255,255,0.12); border-color: rgba(228,192,99,0.55); color: var(--text-warm); }
+
+    /* Hero sinematik full-viewport: dinding poster + scrim */
+    .hero {
+      position: relative; min-height: 100svh;
+      display: flex; align-items: flex-end;
+      padding: 120px var(--s4) var(--s7);
+      overflow: hidden; isolation: isolate;
     }
-    .landing__clip figcaption {
-      font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em;
-      text-transform: uppercase; color: var(--text-muted); padding: var(--s2) 2px;
+    .hero__wall {
+      position: absolute; inset: -6% 0; z-index: -2;
+      display: flex; flex-direction: column; gap: 14px;
+      transform: rotate(-2deg) scale(1.06);
+      opacity: 0.85;
     }
-    .landing__clip--1 { left: 4%; top: 8px; transform: rotate(-4deg); }
-    .landing__clip--1 .landing__clip-art { background: #14532D; }
-    .landing__clip--2 { left: 38%; top: 64px; transform: rotate(2.5deg); z-index: 1; }
-    .landing__clip--2 .landing__clip-art { background: #9A3412; }
-    .landing__clip--3 { right: 0; top: 0; transform: rotate(5deg); }
-    .landing__clip--3 .landing__clip-art { background: #1E3A5F; }
-    .landing__clip .stamp { position: absolute; top: var(--s3); right: calc(-1 * var(--s3)); z-index: 2; }
-    .landing__section { padding: var(--s5) 0; }
+    .hero__row { display: flex; gap: 14px; width: max-content; flex: 1; min-height: 0; animation: marquee 90s linear infinite; }
+    .hero__row--rev { animation-direction: reverse; }
+    .hero:hover .hero__row { animation-play-state: paused; }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+    .hero__poster {
+      width: 148px; height: 100%; min-height: 180px; flex-shrink: 0; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14); overflow: hidden; position: relative;
+      display: flex; align-items: flex-end; padding: 12px;
+      font-family: var(--font-display); font-weight: 900; font-size: 19px; line-height: 1.1;
+      color: rgba(243,239,232,0.92); text-shadow: 0 2px 14px rgba(0,0,0,0.85);
+      background: var(--surface-2);
+    }
+    .hero__poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hero__scrim {
+      position: absolute; inset: 0; z-index: -1;
+      background:
+        linear-gradient(to top, #0A0A0C 2%, rgba(10,10,12,0.78) 30%, rgba(10,10,12,0.28) 60%, rgba(10,10,12,0.55) 100%),
+        linear-gradient(to right, rgba(10,10,12,0.82), rgba(10,10,12,0.12) 68%);
+    }
+    .hero__inner { max-width: 1200px; margin: 0 auto; width: 100%; }
+    .hero h1 { font-size: clamp(44px, 8vw, 88px); max-width: 11ch; letter-spacing: -0.015em; }
+    .hero h1 em { font-style: italic; color: var(--gold); }
+    .hero__sub { font-size: clamp(16px, 2.2vw, 20px); color: var(--ink-soft); max-width: 52ch; }
+    .hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+    .hero__actions .btn { padding: 16px 32px; font-size: 15px; }
+
+    .section { max-width: 1200px; margin: 0 auto; padding: var(--s7) var(--s4); }
+    .section__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s5); }
+    .section__head h2 { font-size: clamp(30px, 4.5vw, 44px); margin: 0; }
+
+    /* Strip top-10: angka serif outline emas di belakang poster */
+    .top10 {
+      display: flex; gap: var(--s4); overflow-x: auto; padding: var(--s3) 2px var(--s4);
+      scroll-snap-type: x mandatory; scrollbar-width: none;
+    }
+    .top10::-webkit-scrollbar { display: none; }
+    .top10__item { scroll-snap-align: start; flex: 0 0 auto; display: flex; align-items: flex-end; }
+    .top10__rank {
+      font-family: var(--font-display); font-weight: 900; font-size: 132px; line-height: 0.78;
+      color: transparent; -webkit-text-stroke: 2px rgba(228,192,99,0.75);
+      margin-right: -22px; position: relative; z-index: 0; user-select: none;
+    }
+    .top10__card { width: 150px; position: relative; z-index: 1; }
+    .top10__poster {
+      aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden;
+      border: 1px solid var(--line); background: var(--surface);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+      transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+    }
+    .top10__item:hover .top10__poster { transform: translateY(-5px) scale(1.02); border-color: rgba(228,192,99,0.5); }
+    .top10__poster img { width: 100%; height: 100%; object-fit: cover; }
+    .top10__title { font-family: var(--font-display); font-weight: 700; font-size: 16px; line-height: 1.2; margin-top: var(--s2); }
+    .top10__meta { color: var(--text-muted); font-size: 13px; font-family: var(--font-mono); margin-top: 2px; }
+    .top10__meta b { color: var(--gold); font-weight: 600; }
+
+    /* Adegan fitur bernomor */
+    .scene {
+      display: grid; grid-template-columns: 110px 1fr 180px; gap: var(--s5);
+      align-items: center; padding: var(--s5) 0;
+      border-top: 1px solid var(--line);
+    }
+    .scene:last-child { border-bottom: 1px solid var(--line); }
+    .scene__no {
+      font-family: var(--font-display); font-weight: 900; font-size: 64px; line-height: 1;
+      color: transparent; -webkit-text-stroke: 1.5px rgba(228,192,99,0.65);
+    }
+    .scene h3 { font-size: clamp(24px, 3.5vw, 34px); margin: 0 0 var(--s2); }
+    .scene p { color: var(--ink-soft); max-width: 56ch; margin: 0; font-size: 17px; }
+    .scene__poster {
+      aspect-ratio: 2/3; border-radius: var(--radius); border: 1px solid var(--line);
+      display: flex; align-items: flex-end; padding: var(--s3);
+      font-family: var(--font-display); font-weight: 900; font-size: 22px; line-height: 1.1;
+      color: rgba(243,239,232,0.94); text-shadow: 0 2px 14px rgba(0,0,0,0.85);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.5); position: relative;
+    }
+    .scene__poster .stamp { position: absolute; top: var(--s3); right: var(--s3); }
+
+    /* Panel skor contoh */
+    .score-demo {
+      display: grid; grid-template-columns: 220px 1fr; gap: var(--s6); align-items: start;
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius-lg); padding: var(--s5);
+    }
+    .score-demo__poster {
+      aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden; position: relative;
+      border: 1px solid var(--line); display: flex; align-items: flex-end; padding: var(--s3);
+      font-family: var(--font-display); font-weight: 900; font-size: 30px; line-height: 1.05;
+      background: linear-gradient(165deg, #3f6212, #14532d 55%, #052e16);
+      text-shadow: 0 2px 16px rgba(0,0,0,0.85);
+    }
+    .score-demo__poster .stamp { position: absolute; top: var(--s3); right: var(--s3); }
+
+    .closing { text-align: center; padding: var(--s7) var(--s4) calc(var(--s7) + var(--s4)); }
+    .closing h2 { font-size: clamp(36px, 6vw, 64px); max-width: 16ch; margin: 0 auto var(--s4); }
+    .closing h2 em { font-style: italic; color: var(--gold); }
+    .closing .btn { padding: 16px 36px; font-size: 15px; }
     .landing__footer {
-      border-top: 2px solid var(--ink); color: var(--text-muted);
+      border-top: 1px solid var(--line); color: var(--text-muted);
       font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em;
-      padding: var(--s4) 0 var(--s6); display: flex; justify-content: space-between;
-      gap: var(--s3); flex-wrap: wrap;
+      padding: var(--s4); display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap;
+      max-width: 1200px; margin: 0 auto;
     }
-    @media (max-width: 860px) {
-      .landing__hero { grid-template-columns: 1fr; padding-top: var(--s6); }
-      .landing__clipboard { min-height: 320px; max-width: 480px; }
+
+    /* Scroll reveal */
+    .reveal { opacity: 0; transform: translateY(22px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); }
+    .reveal.is-in { opacity: 1; transform: none; }
+
+    @media (max-width: 760px) {
+      .hero { padding: 104px var(--s3) var(--s6); }
+      .hero__poster { width: 104px; font-size: 15px; }
+      .section { padding: var(--s6) var(--s3); }
+      .scene { grid-template-columns: 64px 1fr; gap: var(--s3); }
+      .scene__no { font-size: 42px; }
+      .scene__poster { display: none; }
+      .score-demo { grid-template-columns: 1fr; gap: var(--s4); padding: var(--s4); }
+      .score-demo__poster { max-width: 180px; }
+      .top10__rank { font-size: 96px; margin-right: -16px; }
+      .top10__card { width: 128px; }
     }
-    @media (max-width: 560px) {
-      .landing { padding: 0 var(--s3); }
-      .landing__hero h1 { font-size: 36px; }
-      .landing__clip { width: 128px; }
-      .landing__clipboard { min-height: 280px; }
-      .landing__clip--3 { right: 14px; }
+    @media (prefers-reduced-motion: reduce) {
+      .hero__row { animation: none; }
+      .reveal { opacity: 1; transform: none; transition: none; }
     }
   </style>
 </head>
 <body>
+  <div class="splash" aria-hidden="true"><div class="splash__logo">Rewind<b>.</b></div><div class="splash__bar"><i></i></div></div>
   <div class="landing">
-    <header class="landing__top">
-      <a class="brand" href="index.html" aria-label="Rewind">Rewind<b>.</b></a>
-      <div class="row">
-        <a class="btn btn--ghost" href="login.html">Masuk</a>
-        <a class="btn" href="login.html#daftar">Daftar</a>
+    <header class="landing__nav">
+      <div class="landing__nav-inner">
+        <a class="brand" href="index.html" aria-label="Rewind">Rewind<b>.</b></a>
+        <div class="row">
+          <a class="btn btn--glass" href="login.html">Masuk</a>
+          <a class="btn" href="login.html#daftar">Daftar</a>
+        </div>
       </div>
     </header>
 
-    <section class="landing__hero">
-      <div>
+    <section class="hero">
+      <div class="hero__wall" id="hero-wall" aria-hidden="true"><div class="hero__row"><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div><div class="hero__poster" style="background:linear-gradient(165deg, #14532d, #0A0A0C 130%)">Sudah tamat</div><div class="hero__poster" style="background:linear-gradient(165deg, #713f12, #0A0A0C 130%)">Arsip 004</div><div class="hero__poster" style="background:linear-gradient(165deg, #831843, #0A0A0C 130%)">Arsip 007</div><div class="hero__poster" style="background:linear-gradient(165deg, #052e16, #0A0A0C 130%)">Arsip 010</div></div><div class="hero__row hero__row--rev"><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div><div class="hero__poster" style="background:linear-gradient(165deg, #7f1d1d, #0A0A0C 130%)">Lagi jalan</div><div class="hero__poster" style="background:linear-gradient(165deg, #3b0764, #0A0A0C 130%)">Arsip 005</div><div class="hero__poster" style="background:linear-gradient(165deg, #1e3a5f, #0A0A0C 130%)">Arsip 008</div><div class="hero__poster" style="background:linear-gradient(165deg, #450a0a, #0A0A0C 130%)">Arsip 011</div></div><div class="hero__row"><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div><div class="hero__poster" style="background:linear-gradient(165deg, #0c2d48, #0A0A0C 130%)">Nanti dulu</div><div class="hero__poster" style="background:linear-gradient(165deg, #134e4a, #0A0A0C 130%)">Arsip 006</div><div class="hero__poster" style="background:linear-gradient(165deg, #422006, #0A0A0C 130%)">Arsip 009</div><div class="hero__poster" style="background:linear-gradient(165deg, #082f49, #0A0A0C 130%)">Arsip 012</div></div></div>
+      <div class="hero__scrim" aria-hidden="true"></div>
+      <div class="hero__inner">
         <p class="eyebrow">Arsip tontonan pribadi</p>
         <h1>Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
-        <p>Rewind mencatat film dan series yang kamu tonton: poster, status, progres episode, rating, dan catatanmu sendiri. Berhenti di tengah jalan? Besok tinggal lanjut.</p>
-        <div class="row landing__actions">
+        <p class="hero__sub">Film dan series yang kamu tonton, tercatat seperti diary: poster, status, progres episode sampai ratusan, rating, skor dunia luar, dan catatanmu sendiri. Berhenti di tengah jalan? Besok tinggal lanjut.</p>
+        <div class="hero__actions">
           <a class="btn" href="login.html#daftar">Mulai arsipkan tontonanmu</a>
-          <a class="btn btn--ghost" href="login.html">Sudah punya akun</a>
+          <a class="btn btn--glass" href="login.html">Sudah punya akun</a>
         </div>
-      </div>
-      <div class="landing__clipboard" aria-hidden="true">
-        <figure class="landing__clip landing__clip--1">
-          <div class="landing__clip-art">Sudah<br>tamat</div>
-          <figcaption>Arsip 001 · Film</figcaption>
-          <span class="stamp stamp--done">Tamat</span>
-        </figure>
-        <figure class="landing__clip landing__clip--2">
-          <div class="landing__clip-art">Lagi<br>jalan</div>
-          <figcaption>Arsip 002 · Series</figcaption>
-          <span class="stamp">Jalan</span>
-        </figure>
-        <figure class="landing__clip landing__clip--3">
-          <div class="landing__clip-art">Nanti<br>dulu</div>
-          <figcaption>Arsip 003 · Film</figcaption>
-          <span class="stamp stamp--plan">Mau</span>
-        </figure>
       </div>
     </section>
 
-    <section class="landing__section">
-      <p class="eyebrow">Cara kerjanya</p>
-      <h2 style="margin-bottom:var(--s4)">Tiga hal, itu saja.</h2>
-      <div class="feature-list">
-        <article class="feature-row">
-          <span class="feature-row__no">01</span>
-          <h3>Koleksi berposter</h3>
-          <p>Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi. Cari judulnya lewat TMDB, posternya ikut masuk arsip.</p>
-        </article>
-        <article class="feature-row">
-          <span class="feature-row__no">02</span>
-          <h3>Lanjut nonton</h3>
-          <p>Catat season dan episode terakhirmu. Dashboard selalu menunjukkan tontonan yang lagi jalan paling depan.</p>
-        </article>
-        <article class="feature-row">
-          <span class="feature-row__no">03</span>
-          <h3>Tersedia di Indonesia</h3>
-          <p>Lihat pilihan langganan, sewa, beli, dan gratis untuk tiap judul, sesuai negara di pengaturanmu.</p>
-        </article>
+    <section class="section reveal" id="strip-section">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">Dari TMDB · Indonesia</p>
+          <h2 id="strip-title">Sedang Tayang Minggu Ini</h2>
+        </div>
+        <span class="mono" style="color:var(--text-muted)">10 teratas</span>
       </div>
+      <div class="top10" id="strip" aria-live="polite">
+        <div class="skel-rail" role="status" aria-label="Memuat daftar tayang">
+          <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
+          <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
+          <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section reveal">
+      <p class="eyebrow">Cara kerjanya</p>
+      <h2 style="font-size:clamp(30px,4.5vw,44px);margin-bottom:var(--s5)">Tiga adegan, itu saja.</h2>
+      <article class="scene">
+        <span class="scene__no">01</span>
+        <div>
+          <h3>Koleksi berposter</h3>
+          <p>Cari judul lewat TMDB, posternya ikut masuk arsip. Atau isi manual dan unggah poster sendiri. Status, rating, dan catatanmu tersimpan rapi dalam satu koleksi pribadi.</p>
+        </div>
+        <div class="scene__poster" style="background:linear-gradient(165deg,#713f12,#451a03 55%,#1c0a00)">Sudah<br>tamat<span class="stamp stamp--done">Tamat</span></div>
+      </article>
+      <article class="scene">
+        <span class="scene__no">02</span>
+        <div>
+          <h3>Lanjut nonton sekali ketuk</h3>
+          <p>Season dan episode bebas sampai ratusan, buat donghua sekalipun. Tombol +1 episode menandai progresmu seketika, dashboard selalu menunjukkan tontonan yang lagi jalan paling depan.</p>
+        </div>
+        <div class="scene__poster" style="background:linear-gradient(165deg,#7c2d12,#7f1d1d 55%,#2a0a0a)">Lagi<br>jalan<span class="stamp">Jalan</span></div>
+      </article>
+      <article class="scene">
+        <span class="scene__no">03</span>
+        <div>
+          <h3>Skor lengkap, ketersediaan jelas</h3>
+          <p>IMDb, Rotten Tomatoes, Metacritic, dan Letterboxd berdampingan dengan rating kamu. Plus info langganan, sewa, beli, dan gratis sesuai negaramu.</p>
+        </div>
+        <div class="scene__poster" style="background:linear-gradient(165deg,#164e63,#0c2d48 55%,#04121f)">Nanti<br>dulu<span class="stamp stamp--plan">Mau</span></div>
+      </article>
+    </section>
+
+    <section class="section reveal">
+      <div class="section__head">
+        <div>
+          <p class="eyebrow">Penilaian dunia luar</p>
+          <h2>Skor lengkap di tiap detail</h2>
+        </div>
+        <span class="mono" style="color:var(--text-muted)">Contoh nyata · Parasite (2019)</span>
+      </div>
+      <div class="score-demo">
+        <div class="score-demo__poster">Parasite<span class="stamp stamp--done">Tamat</span></div>
+        <div class="scores" style="border-top:0;padding-top:0">
+          <div class="scores__row"><div><span class="scores__src">IMDb</span><p class="scores__det">1,2 jt vote · 2 j 13 mnt</p></div><p class="scores__value">8,5<small>/10</small></p></div>
+          <div class="scores__row"><div><span class="scores__src">Rotten Tomatoes</span><p class="scores__det">Audience Score 90% · 501 ulasan kritikus</p></div><p class="scores__value">99<small>%</small></p></div>
+          <div class="scores__row"><div><span class="scores__src">Metacritic</span><p class="scores__det">Skor pengguna 8,8/10</p></div><p class="scores__value">96<small>/100</small></p></div>
+          <div class="scores__row"><div><span class="scores__src">Letterboxd</span><p class="scores__det">Rating komunitas film</p></div><p class="scores__value">4,55<small>/5</small></p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing reveal">
+      <p class="eyebrow">Lampu bioskop meredup</p>
+      <h2>Mulai arsipmu <em>malam ini.</em></h2>
+      <a class="btn" href="login.html#daftar">Daftar gratis</a>
     </section>
 
     <footer class="landing__footer">
@@ -134,5 +273,72 @@
       <span>Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
     </footer>
   </div>
+
+  <script type="module">
+    import { supabase } from './js/supabase.js';
+    import { runNowPlaying, runTrending } from './js/search.js';
+    import { escapeHtml } from './js/logic/escape.js';
+
+    const invoke = (name, body) => supabase.functions.invoke(name, { body });
+
+    /* Dinding poster hero: contoh gradasi dulu, diganti poster asli bila data datang */
+    const FALLBACK = [
+      ['Sudah tamat', '#14532d'], ['Lagi jalan', '#7f1d1d'], ['Nanti dulu', '#0c2d48'],
+      ['Arsip 004', '#713f12'], ['Arsip 005', '#3b0764'], ['Arsip 006', '#134e4a'],
+      ['Arsip 007', '#831843'], ['Arsip 008', '#1e3a5f'], ['Arsip 009', '#422006'],
+      ['Arsip 010', '#052e16'], ['Arsip 011', '#450a0a'], ['Arsip 012', '#082f49'],
+    ];
+    function wallHtml(posters) {
+      const rows = [0, 1, 2].map((r) => {
+        const items = posters.filter((_, i) => i % 3 === r);
+        const seq = [...items, ...items, ...items, ...items];
+        const cells = seq.map((p) => p.url
+          ? `<div class="hero__poster"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"></div>`
+          : `<div class="hero__poster" style="background:linear-gradient(165deg, ${p.color}, #0A0A0C 130%)">${escapeHtml(p.label)}</div>`
+        ).join('');
+        return `<div class="hero__row${r === 1 ? ' hero__row--rev' : ''}">${cells}</div>`;
+      }).join('');
+      return rows;
+    }
+    const wall = document.getElementById('hero-wall');
+    wall.innerHTML = wallHtml(FALLBACK.map(([label, color]) => ({ label, color })));
+
+    function ratingText(r) {
+      return r == null ? '' : ` · <b>★ ${String(r.toFixed(1)).replace('.', ',')}</b>`;
+    }
+    function stripHtml(results) {
+      return results.map((r, i) => `
+        <article class="top10__item">
+          <span class="top10__rank" aria-hidden="true">${i + 1}</span>
+          <div class="top10__card">
+            <div class="top10__poster">${r.poster_url ? `<img src="${escapeHtml(r.poster_url)}" alt="Poster ${escapeHtml(r.title)}" loading="lazy">` : ''}</div>
+            <div class="top10__title">${escapeHtml(r.title)}</div>
+            <div class="top10__meta">${r.year ?? ''}${ratingText(r.rating)}</div>
+          </div>
+        </article>`).join('');
+    }
+
+    (async () => {
+      const section = document.getElementById('strip-section');
+      const strip = document.getElementById('strip');
+      const title = document.getElementById('strip-title');
+      let { results } = await runNowPlaying(invoke).catch(() => ({ results: [] }));
+      if (!results.length) {
+        const fallback = await runTrending(invoke).catch(() => ({ results: [] }));
+        results = (fallback.results ?? []).slice(0, 10);
+        if (results.length) title.textContent = 'Sedang Ramai Minggu Ini';
+      }
+      if (!results.length) { section.hidden = true; return; }
+      strip.innerHTML = stripHtml(results);
+      const posters = results.filter((r) => r.poster_url).map((r) => ({ url: r.poster_url }));
+      if (posters.length >= 6) wall.innerHTML = wallHtml(posters);
+    })();
+
+    /* Scroll reveal per bagian */
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  </script>
 </body>
 </html>

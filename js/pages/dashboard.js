@@ -1,4 +1,6 @@
-import { listTitles } from '../titles.js';
+import { listTitles, updateTitle } from '../titles.js';
+import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
+import { showUndoToast } from '../ui/toast.js';
 import { getProfile } from '../profile.js';
 import { summarize } from '../logic/stats.js';
 import { isContinueWatching, formatProgress } from '../logic/progress.js';
@@ -39,51 +41,35 @@ function stamp(t) {
 function progressBar(t) {
   if (t.type !== 'series' || !t.current_season || !t.total_seasons) return '';
   const pct = Math.min(100, Math.round((t.current_season / t.total_seasons) * 100));
-  return `<span class="progress" role="img" aria-label="Season ${t.current_season} dari ${t.total_seasons}"><i style="width:${pct}%"></i></span>`;
+  return `<span class="progress" role="img" aria-label="Season ${t.current_season} dari ${t.total_seasons}"><i style="transform:scaleX(${pct / 100})"></i></span>`;
 }
 
-function heroContinue(t) {
+function railCard(t, i) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
   const type = t.type === 'series' ? 'Series' : 'Film';
   const year = t.year == null ? '' : ` · ${t.year}`;
-  return `<a class="hero-continue" href="detail.html?id=${escapeHtml(t.id)}">
-    <span class="clip">
-      <img src="${escapeHtml(posterSrc(t))}" alt="${name}">
-      <span class="clip__cap" style="display:block">Arsip ${arsipNo(0)}</span>
-    </span>
-    <span class="hero-continue__body">
+  const plus = t.type === 'series'
+    ? `<button class="btn rail-card__plus" type="button" data-plus="${escapeHtml(t.id)}" aria-label="Tandai episode berikutnya ${name}">+1 episode</button>`
+    : '';
+  return `<article class="rail-card" data-card="${escapeHtml(t.id)}">
+    <a class="rail-card__poster" href="detail.html?id=${escapeHtml(t.id)}">
+      <img src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
       ${stamp(t)}
-      <span class="mono" style="color:var(--text-muted)">${type}${year}</span>
-      <span class="hero-continue__title">${name}</span>
-      ${progress ? `<span class="hero-continue__meta">${escapeHtml(progress)}</span>` : ''}
+      <span class="rail-card__no">Arsip ${arsipNo(i)}</span>
+    </a>
+    <div class="rail-card__body">
+      <a class="rail-card__title" href="detail.html?id=${escapeHtml(t.id)}">${name}</a>
+      <span class="rail-card__meta">${type}${year}</span>
+      ${progress ? `<span class="rail-card__progress" data-progress>${escapeHtml(progress)}</span>` : '<span class="rail-card__progress" data-progress></span>'}
       ${progressBar(t)}
-      <span class="btn">Lanjutkan tontonan</span>
-    </span>
-  </a>`;
-}
-
-function continueCard(t, i) {
-  const name = escapeHtml(t.title);
-  const progress = formatProgress(t);
-  return `<a class="continue-card" href="detail.html?id=${escapeHtml(t.id)}">
-    <span class="continue-card__no">${arsipNo(i)}</span>
-    <img class="continue-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
-    <span class="continue-card__body">
-      <span class="continue-card__title">${name}</span>
-      <span class="continue-card__meta">
-        <span class="chip chip--watching">${escapeHtml(STATUS_LABEL[t.status] ?? t.status)}</span>
-        ${progress ? `<span>${escapeHtml(progress)}</span>` : ''}
-      </span>
-    </span>
-    <span class="btn btn--ghost">Lanjut</span>
-  </a>`;
+      ${plus}
+    </div>
+  </article>`;
 }
 
 function continueHtml(ts) {
-  const [first, ...rest] = ts;
-  return `${heroContinue(first)}
-    ${rest.length ? `<div class="continue-list">${rest.map((t, i) => continueCard(t, i + 1)).join('')}</div>` : ''}`;
+  return `<div class="rail" role="list" aria-label="Sedang ditonton">${ts.map((t, i) => railCard(t, i)).join('')}</div>`;
 }
 
 function stat(label, value) {
@@ -127,14 +113,15 @@ export async function initDashboard(main, redirect) {
     <p class="eyebrow">Dashboard</p>
     <h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
     <div class="stack" style="margin-top:var(--s5)">
-      <div class="loading" role="status"><span class="spinner"></span>Memuat dashboard…</div>
-      <div class="stats">
-        <div class="skeleton"></div>
-        <div class="skeleton"></div>
-        <div class="skeleton"></div>
-        <div class="skeleton"></div>
+      <div class="stats" role="status" aria-label="Memuat dashboard">
+        <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+        <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
       </div>
-      <div class="skeleton"></div>
+      <div class="skel-rail" aria-hidden="true">
+        <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
+        <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
+        <div class="skeleton skel-poster"></div>
+      </div>
     </div>
   `;
 
@@ -162,7 +149,7 @@ export async function initDashboard(main, redirect) {
   const body = titles.length
     ? `<section class="stack">
         <div>
-          <p class="eyebrow">Lanjut nonton</p>
+          <p class="eyebrow">Sedang jalan</p>
           <h2>Terakhir kamu berhenti di sini</h2>
         </div>
         ${
@@ -202,4 +189,45 @@ export async function initDashboard(main, redirect) {
       ${body}
     </div>
   `;
+
+  // +1 episode optimistic di kartu rel, dengan toast Urungkan.
+  const byId = new Map(titles.map((t) => [t.id, t]));
+  main.querySelectorAll('[data-plus]').forEach((btn) => {
+    const t = byId.get(btn.dataset.plus);
+    if (!t) return;
+    const card = btn.closest('[data-card]');
+    const progressEl = card?.querySelector('[data-progress]');
+    const saver = createOptimisticSaver({
+      save: (episode) => updateTitle(t.id, { current_episode: episode }),
+      rollback: (episode) => {
+        t.current_episode = episode;
+        if (progressEl) progressEl.textContent = formatProgress(t);
+      },
+      onError: (err) => {
+        if (redirect && handleAuthError(err, redirect)) return;
+        showUndoToast('Gagal menyimpan episode. Progres dikembalikan.');
+      },
+    });
+    btn.addEventListener('click', () => {
+      const prev = t.current_episode ?? null;
+      const next = stepValue(prev, 1);
+      t.current_episode = next;
+      if (progressEl) progressEl.textContent = formatProgress(t);
+      saver.schedule(next, prev);
+      showUndoToast(`Episode ${next} ditandai`, {
+        onUndo: () => {
+          const wasPending = saver.cancelPending();
+          t.current_episode = prev;
+          if (progressEl) progressEl.textContent = formatProgress(t);
+          if (!wasPending) {
+            updateTitle(t.id, { current_episode: prev }).catch(() => {
+              t.current_episode = next;
+              if (progressEl) progressEl.textContent = formatProgress(t);
+              showUndoToast('Gagal mengurungkan.');
+            });
+          }
+        },
+      });
+    });
+  });
 }

@@ -3,6 +3,10 @@ import { getProfile } from '../profile.js';
 import { supabase } from '../supabase.js';
 import { ensureAvailability } from '../availability.js';
 import { ensureScores } from '../scores.js';
+import { fetchMetadata } from '../search.js';
+import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
+import { formatProgress } from '../logic/progress.js';
+import { showUndoToast } from '../ui/toast.js';
 import {
   hasAnyScore,
   isScoresStale,
@@ -32,14 +36,7 @@ const STATUS_STAMP = {
 };
 const KIND_LABEL = { subscription: 'Langganan', rent: 'Sewa', buy: 'Beli', free: 'Gratis' };
 const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-function options(values, selected) {
-  return values
-    .map(([value, label]) =>
-      `<option value="${value}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
-    )
-    .join('');
-}
+const STARS = [1, 2, 3, 4, 5];
 
 function countryName(code) {
   try {
@@ -151,7 +148,13 @@ function renderScores(el, scores) {
 export async function initDetail(main, redirect) {
   const id = new URLSearchParams(location.search).get('id');
 
-  main.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat detail…</div>';
+  main.innerHTML = `<div role="status" aria-label="Memuat detail">
+    <div class="skeleton" style="min-height:300px;border-radius:var(--radius-lg)"></div>
+    <div class="skel-stack" style="margin-top:var(--s4)">
+      <div class="skeleton skel-line" style="width:42%"></div>
+      <div class="skeleton skel-line"></div>
+      <div class="skeleton skel-line skel-line--short"></div>
+    </div></div>`;
 
   let t;
   try {
@@ -196,13 +199,25 @@ export async function initDetail(main, redirect) {
       <div><p class="eyebrow">Detail arsip</p></div>
       <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
+    <section class="detail-hero" id="detail-hero">
+      <div class="detail-hero__ambient" aria-hidden="true"><img src="${escapeHtml(posterSrc(t))}" alt=""></div>
+      <div class="detail-hero__scrim" aria-hidden="true"></div>
+      <div class="detail-hero__inner">
+        <span class="detail-hero__poster">
+          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+          <span class="stamp ${stampCls}" id="status-stamp">${escapeHtml(stampLabel)}</span>
+        </span>
+        <div class="detail-hero__body">
+          <p class="eyebrow">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</p>
+          <h1>${name}</h1>
+          <div class="detail__meta">${year}${type}${genres}</div>
+          ${overview}
+          <p class="detail-hero__progress" id="hero-progress">${t.type === 'series' ? escapeHtml(formatProgress(t)) : ''}</p>
+        </div>
+      </div>
+    </section>
     <div class="detail ticket">
       <div class="detail__side">
-        <span class="clip" style="display:block;width:100%">
-          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
-          <span class="clip__cap" style="display:block">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</span>
-        </span>
-        <span class="stamp ${stampCls}" id="status-stamp">${escapeHtml(stampLabel)}</span>
         <div class="detail__rating-big">
           <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
           <span class="detail__rating-big-label">dari 10 · rating kamu</span>
@@ -211,27 +226,29 @@ export async function initDetail(main, redirect) {
         <section id="availability" class="detail__avail"></section>
       </div>
       <div class="stack">
-        <h1>${name}</h1>
-        <div class="detail__meta">${year}${type}${genres}</div>
-        ${overview}
 
         <div class="field">
-          <label for="status">Status</label>
-          <select class="select" id="status">${options(STATUS_OPTIONS, t.status)}</select>
+          <span>Status</span>
+          <div class="filter-chips" id="status-chips" role="group" aria-label="Status">
+            ${STATUS_OPTIONS.map(([value, label]) =>
+              `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="${t.status === value}">${escapeHtml(label)}</button>`
+            ).join('')}
+          </div>
         </div>
 
         <div class="field">
           <span>Rating</span>
-          <div class="rating-pills" role="group" aria-label="Rating">
-            ${RATINGS.map(
-              (n) =>
-                `<button class="rating-pill" type="button" data-rating="${n}" aria-pressed="${
-                  t.rating === n
-                }">${n}</button>`
+          <div class="stars" role="group" aria-label="Rating bintang">
+            ${STARS.map((n) =>
+              `<button class="star" type="button" data-star="${n}" aria-pressed="${t.rating != null && t.rating >= n * 2}" aria-label="${n} dari 5 bintang">★</button>`
             ).join('')}
-            <button class="btn btn--ghost btn--pill" type="button" id="no-rating" aria-pressed="${
-              t.rating == null
-            }">Tanpa rating</button>
+            <span class="muted" id="star-label">${t.rating == null ? 'Belum dinilai' : `${t.rating}/10`}</span>
+          </div>
+          <div class="rating-pills" role="group" aria-label="Rating angka">
+            ${RATINGS.map((n) =>
+              `<button class="rating-pill" type="button" data-rating="${n}" aria-pressed="${t.rating === n}">${n}</button>`
+            ).join('')}
+            <button class="btn btn--ghost btn--pill" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
           </div>
         </div>
 
@@ -242,16 +259,27 @@ export async function initDetail(main, redirect) {
 
         ${
           t.type === 'series'
-            ? `<div class="row detail__progress">
-                <div class="field">
-                  <label for="season">Season</label>
-                  <input class="input" id="season" type="number" min="0" value="${t.current_season ?? ''}">
+            ? `<div class="stack">
+                <div class="row detail__progress">
+                  <div class="field">
+                    <label for="season">Season</label>
+                    <div class="stepper">
+                      <button type="button" data-step="season:-1" aria-label="Kurangi season">−</button>
+                      <input class="input" id="season" type="number" min="0" inputmode="numeric" value="${t.current_season ?? ''}">
+                      <button type="button" data-step="season:1" aria-label="Tambah season">+</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="episode">Episode</label>
+                    <div class="stepper">
+                      <button type="button" data-step="episode:-1" aria-label="Kurangi episode">−</button>
+                      <input class="input" id="episode" type="number" min="0" inputmode="numeric" value="${t.current_episode ?? ''}">
+                      <button type="button" data-step="episode:1" aria-label="Tambah episode">+</button>
+                    </div>
+                  </div>
+                  ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
                 </div>
-                <div class="field">
-                  <label for="episode">Episode</label>
-                  <input class="input" id="episode" type="number" min="0" value="${t.current_episode ?? ''}">
-                </div>
-                ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
+                <button class="btn detail__plus" type="button" id="plus-episode">+1 episode</button>
               </div>`
             : ''
         }
@@ -266,7 +294,7 @@ export async function initDetail(main, redirect) {
     </div>
   `;
 
-  const statusEl = main.querySelector('#status');
+  let currentStatus = t.status;
   const notesEl = main.querySelector('#notes');
   const seasonEl = main.querySelector('#season');
   const episodeEl = main.querySelector('#episode');
@@ -281,7 +309,31 @@ export async function initDetail(main, redirect) {
     main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
     const big = main.querySelector('#rating-big-value');
     if (big) big.textContent = rating == null ? '–' : String(rating);
+    main.querySelectorAll('[data-star]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(rating != null && rating >= Number(btn.dataset.star) * 2));
+    });
+    const label = main.querySelector('#star-label');
+    if (label) label.textContent = rating == null ? 'Belum dinilai' : `${rating}/10`;
   }
+
+  main.querySelectorAll('[data-star]').forEach((btn) => {
+    const n = Number(btn.dataset.star);
+    btn.addEventListener('mouseenter', () => {
+      main.querySelectorAll('[data-star]').forEach((b) => {
+        b.classList.toggle('is-hover', Number(b.dataset.star) <= n);
+      });
+    });
+    btn.addEventListener('mouseleave', () => {
+      main.querySelectorAll('[data-star]').forEach((b) => b.classList.remove('is-hover'));
+    });
+    btn.addEventListener('focus', () => btn.dispatchEvent(new Event('mouseenter')));
+    btn.addEventListener('blur', () => btn.dispatchEvent(new Event('mouseleave')));
+    btn.addEventListener('click', () => {
+      const value = n * 2;
+      rating = rating === value ? null : value;
+      syncRating();
+    });
+  });
 
   main.querySelectorAll('[data-rating]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -308,10 +360,105 @@ export async function initDetail(main, redirect) {
     return Number.isFinite(n) ? n : null;
   }
 
+  function syncStatusUi(pop = false) {
+    main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.status === currentStatus));
+    });
+    const stampEl = main.querySelector('#status-stamp');
+    if (stampEl) {
+      const [label, cls] = STATUS_STAMP[currentStatus] ?? [currentStatus, ''];
+      stampEl.textContent = label;
+      stampEl.className = `stamp ${cls}${pop ? ' stamp--pop' : ''}`;
+    }
+  }
+
+  main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
+    chip.addEventListener('click', async () => {
+      const next = chip.dataset.status;
+      if (next === currentStatus) return;
+      const prev = currentStatus;
+      currentStatus = next;
+      syncStatusUi(true);
+      try {
+        const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
+        t = await updateTitle(t.id, patch);
+        currentStatus = t.status;
+        syncStatusUi(false);
+      } catch (err) {
+        currentStatus = prev;
+        syncStatusUi(false);
+        if (redirect && handleAuthError(err, redirect)) return;
+        showToast('Gagal mengganti status', true);
+      }
+    });
+  });
+
+  // Stepper + +1 episode: optimistic, debounce, rollback, toast Urungkan.
+  const heroProgress = main.querySelector('#hero-progress');
+  function syncProgressUi() {
+    if (seasonEl) seasonEl.value = t.current_season ?? '';
+    if (episodeEl) episodeEl.value = t.current_episode ?? '';
+    if (heroProgress) heroProgress.textContent = formatProgress(t);
+  }
+  const progressSaver = createOptimisticSaver({
+    save: (patch) => updateTitle(t.id, patch),
+    rollback: (patch) => { Object.assign(t, patch); syncProgressUi(); },
+    onError: (err) => {
+      if (redirect && handleAuthError(err, redirect)) return;
+      showToast('Gagal menyimpan progres. Dikembalikan.', true);
+    },
+  });
+  function applyProgress(next, { toastUndo = false } = {}) {
+    const prev = { current_season: t.current_season ?? null, current_episode: t.current_episode ?? null };
+    Object.assign(t, next);
+    syncProgressUi();
+    progressSaver.schedule({ ...next }, prev);
+    if (toastUndo) {
+      showUndoToast(`Episode ${next.current_episode} ditandai`, {
+        onUndo: () => {
+          const wasPending = progressSaver.cancelPending();
+          Object.assign(t, prev);
+          syncProgressUi();
+          if (!wasPending) {
+            updateTitle(t.id, prev).catch(() => {
+              Object.assign(t, next);
+              syncProgressUi();
+              showUndoToast('Gagal mengurungkan.');
+            });
+          }
+        },
+      });
+    }
+  }
+  main.querySelectorAll('[data-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [field, delta] = btn.dataset.step.split(':');
+      if (field === 'season') {
+        applyProgress({ current_season: stepValue(t.current_season, Number(delta)), current_episode: t.current_episode ?? null });
+      } else {
+        applyProgress({ current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, Number(delta)) });
+      }
+    });
+  });
+  main.querySelector('#plus-episode')?.addEventListener('click', () => {
+    applyProgress(
+      { current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, 1) },
+      { toastUndo: true },
+    );
+  });
+  [seasonEl, episodeEl].forEach((el) => {
+    el?.addEventListener('change', () => {
+      applyProgress({
+        current_season: numberOrNull(seasonEl),
+        current_episode: numberOrNull(episodeEl),
+      });
+    });
+  });
+
   main.querySelector('#save').addEventListener('click', async (e) => {
     const saveBtn = e.currentTarget;
     if (saveBtn.disabled) return;
-    const nextStatus = statusEl.value;
+    const nextStatus = currentStatus;
     const patch = {
       status: nextStatus,
       rating,
@@ -324,8 +471,12 @@ export async function initDetail(main, redirect) {
     }
 
     saveBtn.disabled = true;
+    const saveLabel = saveBtn.innerHTML;
+    saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
     try {
+      await progressSaver.flush();
       t = await updateTitle(t.id, patch);
+      currentStatus = t.status;
       const stampEl = main.querySelector('#status-stamp');
       if (stampEl) {
         const [label, cls] = STATUS_STAMP[t.status] ?? [t.status, ''];
@@ -338,6 +489,7 @@ export async function initDetail(main, redirect) {
       showToast('Gagal menyimpan', true);
     } finally {
       saveBtn.disabled = false;
+      saveBtn.innerHTML = saveLabel;
     }
   });
 
@@ -355,6 +507,21 @@ export async function initDetail(main, redirect) {
     }
   });
 
+  // Backdrop hero dari TMDB details; gagal/manual = ambient poster tetap tampil.
+  if (t.tmdb_id != null) {
+    fetchMetadata((name, body) => supabase.functions.invoke(name, { body }), t.tmdb_id, t.type)
+      .then((meta) => {
+        if (!meta?.backdrop_url) return;
+        const hero = main.querySelector('#detail-hero');
+        const ambient = hero?.querySelector('.detail-hero__ambient img');
+        if (ambient) {
+          ambient.src = meta.backdrop_url;
+          hero.classList.add('has-backdrop');
+        }
+      })
+      .catch(() => {});
+  }
+
   // Panel skor jalan paralel dengan ketersediaan; gagal = sembunyi diam-diam.
   const scoresEl = main.querySelector('#scores');
   const scoresPromise = (async () => {
@@ -367,7 +534,7 @@ export async function initDetail(main, redirect) {
       scoresEl.innerHTML = `
         <p class="eyebrow">Penilaian dunia luar</p>
         <h2>Skor lengkap</h2>
-        <div class="loading" role="status"><span class="spinner"></span>Mengumpulkan skor…</div>`;
+        <div class="skel-stack" role="status" aria-label="Mengumpulkan skor"><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div></div>`;
       const scores = await ensureScores(
         t,
         (functionName, body) => supabase.functions.invoke(functionName, { body }),
@@ -387,7 +554,7 @@ export async function initDetail(main, redirect) {
   } else {
     availabilityEl.innerHTML = `
       <h2>Tersedia di ${escapeHtml(countryName(country))}</h2>
-      <div class="loading" role="status"><span class="spinner"></span>Memeriksa ketersediaan…</div>`;
+      <div class="skel-stack" role="status" aria-label="Memeriksa ketersediaan"><div class="skeleton skel-line"></div><div class="skeleton skel-line skel-line--short"></div></div>`;
     const cached = t.availability;
     const result = await ensureAvailability(
       t,

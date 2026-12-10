@@ -1,37 +1,40 @@
-/* Rewind "Arsip Kertas" (arah A, dipilih 10 Des 2026).
-   Satu arah terang saja: krem kertas, tinta, stempel oranye-merah.
-   Tidak ada tema gelap; data-theme selalu "light". */
+/* Rewind "Bioskop Malam Emas" (arah A, dipilih 10 Des 2026).
+   Hitam elegan sinematik, putih hangat, emas satu-satunya aksen.
+   Alias token lama: --paper = latar, --ink = teks, --stamp = emas. */
 :root {
-  --paper: #FAF6EE;
-  --surface: #FFFDF8;
-  --surface-raised: #FFFFFF;
-  --ink: #1C1917;
-  --ink-soft: #44403C;
-  --text-muted: #57534E; /* kontras >7:1 di atas kertas */
-  --line: #E7DFD0;
-  --line-strong: #D6CBB4;
-  --stamp: #D9481C;
-  --stamp-text: #B93A14; /* turunan lebih gelap utk teks kecil, kontras >4.5:1 */
-  --highlight: #EAB308; /* sangat hemat: penanda kecil saja */
-  --danger: #B3261E;
-  --shadow: 0 2px 10px rgba(28, 25, 23, 0.14);
-
-  --bg: var(--paper);
-  --text: var(--ink);
+  --bg-black: #0A0A0C;
+  --surface: #141416;
+  --surface-2: #1A1A1D;
+  --surface-raised: #1A1A1D;
+  --text-warm: #F3EFE8;
+  --text-muted: #A8A29E; /* 7,84:1 di bg */
+  --gold: #E4C063; /* 11,32:1 di bg */
+  --danger: #FF8A80;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --glass: rgba(10, 10, 12, 0.66);
+  --paper: var(--bg-black);
+  --ink: var(--text-warm);
+  --ink-soft: #D6D0C4;
+  --stamp: var(--gold);
+  --stamp-text: var(--gold);
+  --highlight: var(--gold);
+  --bg: var(--bg-black);
+  --text: var(--text-warm);
   --border: var(--line);
-  --accent: var(--ink);
-  --accent-text: var(--paper);
+  --accent: var(--gold);
+  --accent-text: #0A0A0C;
   --chip: transparent;
-
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
-
-  /* Skala spacing 4/8/16/24/32/48/64 */
   --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px;
   --s5: 32px; --s6: 48px; --s7: 64px;
-  --gap: var(--s3);
-  --space: var(--s4);
-  --radius: 8px;
-  --radius-lg: 12px;
+  --gap: var(--s3); --space: var(--s4);
+  --radius: 10px; --radius-lg: 14px;
+  --dur-fast: 150ms; --dur: 250ms; --dur-slow: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }

@@ -1,10 +1,10 @@
-// Arsip Kertas adalah satu arah terang; tidak ada tema gelap lagi.
-// Fungsi dipertahankan agar pemanggil lama tetap aman (no-op ke "light").
+// Bioskop Malam Emas adalah satu arah gelap; tidak ada tema terang.
+// Fungsi dipertahankan agar pemanggil lama tetap aman (no-op ke "dark").
 export function initTheme() {
-  document.documentElement.dataset.theme = 'light';
+  document.documentElement.dataset.theme = 'dark';
 }
 
 export function toggleTheme() {
-  document.documentElement.dataset.theme = 'light';
-  return 'light';
+  document.documentElement.dataset.theme = 'dark';
+  return 'dark';
 }

@@ -36,11 +36,11 @@ export function initTambah(main, redirect) {
       <div id="saran" class="stack stack--lg">
         <section id="saran-trending">
           <div class="saran-head"><h2>Sedang ramai minggu ini</h2><span class="mono">Saran untukmu</span></div>
-          <div class="loading" role="status"><span class="spinner"></span>Mengumpulkan saran…</div>
+          <div class="skel-rail" role="status" aria-label="Mengumpulkan saran"><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div></div>
         </section>
         <section id="saran-rekomendasi" hidden>
           <div class="saran-head"><h2 id="saran-rekomendasi-judul"></h2><span class="mono">Dari arsipmu</span></div>
-          <div class="loading" role="status"><span class="spinner"></span>Mengumpulkan saran…</div>
+          <div class="skel-rail" role="status" aria-label="Mengumpulkan saran"><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div></div>
         </section>
       </div>
 
@@ -263,7 +263,7 @@ export function initTambah(main, redirect) {
     }
     saran.hidden = true;
     resultsWrap.hidden = false;
-    results.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Mencari…</div>';
+    results.innerHTML = '<div class="skel-stack" role="status" aria-label="Mencari"><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div></div>';
     const { results: found, error } = await runSearch(invoke, query);
     if (mine !== seq) return;
     if (error === 'unauthorized') {
@@ -428,7 +428,7 @@ export function initTambah(main, redirect) {
       url: f.poster_url.value,
     });
     if (source === 'file') {
-      submit.textContent = 'Mengunggah poster…';
+      submit.innerHTML = '<span class="spinner" aria-hidden="true"></span>Mengunggah poster…';
       try {
         const uploaded = await uploadPoster(posterFile);
         posterUrl = uploaded.url;
@@ -441,7 +441,7 @@ export function initTambah(main, redirect) {
       }
     }
 
-    submit.textContent = 'Menyimpan…';
+    submit.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
     let result;
     try {
       result = await addTitle({

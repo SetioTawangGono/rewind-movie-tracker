@@ -8,11 +8,13 @@
  * @property {number|null} year
  * @property {string|null} poster_url
  * @property {string|null} overview
+ * @property {number|null} [rating]
  *
  * @typedef {SearchResult & {
  *   genres: string[],
  *   total_seasons: number|null,
  *   total_episodes: number|null,
+ *   backdrop_url: string|null,
  * }} Metadata
  */
 
@@ -63,6 +65,10 @@ export async function runSearch(invoke, query) {
  * @param {(name: string, body: object) => Promise<{data?: any, error?: any}>} invoke
  * @returns {Promise<{results: SearchResult[], error: null|'rate_limited'|'upstream'|'unauthorized'}>}
  */
+export async function runNowPlaying(invoke) {
+  return runList(invoke, { mode: 'now_playing' });
+}
+
 export async function runTrending(invoke) {
   return runList(invoke, { mode: 'trending' });
 }

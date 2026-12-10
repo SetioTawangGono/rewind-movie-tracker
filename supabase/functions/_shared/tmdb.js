@@ -8,16 +8,19 @@
  * @property {number|null} year
  * @property {string|null} poster_url
  * @property {string|null} overview
+ * @property {number|null} [rating]
  *
  * @typedef {SearchResult & {
  *   genres: string[],
  *   total_seasons: number|null,
  *   total_episodes: number|null,
+ *   backdrop_url: string|null,
  * }} Metadata
  */
 
 const API_BASE = 'https://api.themoviedb.org/3';
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
+const BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
 
 /**
  * @param {string|undefined|null} date
@@ -32,6 +35,10 @@ export function yearFrom(date) {
 
 function posterUrl(path) {
   return path ? POSTER_BASE + path : null;
+}
+
+function backdropUrl(path) {
+  return path ? BACKDROP_BASE + path : null;
 }
 
 /**
@@ -55,6 +62,7 @@ export function mapSearchResults(raw, fallbackType) {
       year: yearFrom(item.release_date || item.first_air_date),
       poster_url: posterUrl(item.poster_path),
       overview: item.overview ?? null,
+      rating: typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average : null,
     }));
 }
 
@@ -75,6 +83,7 @@ export function mapDetails(raw, type) {
     genres: (raw.genres ?? []).map((genre) => genre.name),
     total_seasons: isSeries ? raw.number_of_seasons ?? null : null,
     total_episodes: isSeries ? raw.number_of_episodes ?? null : null,
+    backdrop_url: backdropUrl(raw.backdrop_path),
   };
 }
 
@@ -101,6 +110,8 @@ export async function handleTmdbRequest(body, fetchFn, token) {
     if (body.type !== 'film' && body.type !== 'series') return badRequest();
     const kind = body.type === 'film' ? 'movie' : 'tv';
     url = `${API_BASE}/${kind}/${tmdbId}?language=id-ID`;
+  } else if (body?.mode === 'now_playing') {
+    url = `${API_BASE}/movie/now_playing?language=id-ID&region=ID`;
   } else if (body?.mode === 'trending') {
     url = `${API_BASE}/trending/all/week?language=id-ID`;
   } else if (body?.mode === 'recommendations') {
@@ -130,6 +141,9 @@ export async function handleTmdbRequest(body, fetchFn, token) {
   }
   if (body.mode === 'search') {
     return { status: 200, json: { results: mapSearchResults(data) } };
+  }
+  if (body.mode === 'now_playing') {
+    return { status: 200, json: { results: mapSearchResults(data, 'film').slice(0, 10) } };
   }
   if (body.mode === 'trending') {
     return { status: 200, json: { results: mapSearchResults(data).slice(0, 12) } };

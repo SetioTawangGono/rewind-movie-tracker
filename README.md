@@ -4,6 +4,18 @@
 
 🌐 **Live:** https://rewind-tracker.vercel.app/
 
+## 🎨 Arah desain: Bioskop Malam Emas
+
+Hitam elegan sinematik (`#0A0A0C`), putih hangat, emas `#E4C063` sebagai
+satu-satunya aksen, font Fraunces + Archivo + IBM Plex Mono. Navbar kaca
+transparan (blur + saturate), stempel status outline emas, poster jadi
+bintang utama: landing hero dinding poster bergerak + strip "Sedang Tayang
+Minggu Ini" top-10, dashboard rel poster sedang jalan, detail hero backdrop
+film yang melebur ke hitam. Interaksi reaktif: stepper season/episode bebas
+ratusan, tombol +1 episode optimistic dengan toast Urungkan, chip status
+sekali klik, bintang rating. Sistem gerak 150/250/400ms hanya
+transform/opacity dan menghormati `prefers-reduced-motion`.
+
 ## ✨ Fitur
 
 - **Koleksi berposter** — judul, status, rating, dan catatan dalam satu koleksi
@@ -75,19 +87,23 @@ Skor di-cache di kolom `titles.scores` selama 7 hari. Judul dan tahun hasil
 divalidasi dulu; yang tidak cocok dibuang, jadi skor judul lain tidak
 akan nyasar tampil.
 
-### Saran film (trending + rekomendasi)
+### Saran film, strip tayang, dan backdrop (search-titles)
 
 Halaman Tambah meminta saran lewat Edge Function `search-titles` mode
-`trending` dan `recommendations`. Function yang sudah ter-deploy sebelum
-fitur ini belum mengenal kedua mode itu, jadi saran baru hidup setelah
-`search-titles` di-deploy ulang:
+`trending` dan `recommendations`, landing meminta strip "Sedang Tayang
+Minggu Ini" lewat mode `now_playing` (TMDB now playing region Indonesia,
+jatuh ke `trending` bila kosong), dan detail meminta `backdrop_url` lewat
+mode `details`. Function yang sudah ter-deploy sebelum fitur ini belum
+mengenal mode `now_playing` dan field `backdrop_url`, jadi ketiganya baru
+hidup penuh setelah `search-titles` di-deploy ulang:
 
 ```powershell
 supabase functions deploy search-titles
 ```
 
-Sebelum deploy ulang, baris saran sembunyi diam-diam dan halaman Tambah
-tetap bisa dipakai mencari serta mengisi manual seperti biasa.
+Sebelum deploy ulang, baris saran sembunyi diam-diam, strip landing jatuh
+ke trending, hero detail memakai ambient poster, dan semua halaman tetap
+bisa dipakai seperti biasa.
 
 ### Upload poster manual
 

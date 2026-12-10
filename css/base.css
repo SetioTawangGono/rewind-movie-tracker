@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 
-html, body { height: 100%; }
+html, body { height: 100%; background: #0A0A0C; color-scheme: dark; }
 
 body {
   margin: 0;
@@ -24,7 +24,8 @@ img { max-width: 100%; display: block; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
-:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+::selection { background: var(--gold); color: #0A0A0C; }
 
 /* Kerangka aplikasi: topbar editorial + konten terpusat */
 .app { min-height: 100vh; display: flex; flex-direction: column; }
