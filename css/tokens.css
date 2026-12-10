@@ -1,41 +1,37 @@
-/* Palet Rewind. Gelap bawaan; terang via [data-theme='light']. */
+/* Rewind "Arsip Kertas" (arah A, dipilih 10 Des 2026).
+   Satu arah terang saja: krem kertas, tinta, stempel oranye-merah.
+   Tidak ada tema gelap; data-theme selalu "light". */
 :root {
-  --c-900: #0F2A1D;
-  --c-700: #375534;
-  --c-500: #6B9071;
-  --c-300: #AEC3B0;
-  --c-100: #E3EED4;
+  --paper: #FAF6EE;
+  --surface: #FFFDF8;
+  --surface-raised: #FFFFFF;
+  --ink: #1C1917;
+  --ink-soft: #44403C;
+  --text-muted: #57534E; /* kontras >7:1 di atas kertas */
+  --line: #E7DFD0;
+  --line-strong: #D6CBB4;
+  --stamp: #D9481C;
+  --stamp-text: #B93A14; /* turunan lebih gelap utk teks kecil, kontras >4.5:1 */
+  --highlight: #EAB308; /* sangat hemat: penanda kecil saja */
+  --danger: #B3261E;
+  --shadow: 0 2px 10px rgba(28, 25, 23, 0.14);
 
-  /* Peran semantik (tema gelap) */
-  --bg: var(--c-900);
-  --surface: var(--c-700);
-  --surface-raised: color-mix(in srgb, var(--c-700) 82%, #fff);
-  --border: color-mix(in srgb, var(--c-300) 28%, transparent);
-  --text: var(--c-100);
-  --text-muted: var(--c-300);
-  --accent: var(--c-100);
-  --accent-text: var(--c-900);
-  --chip: color-mix(in srgb, var(--c-500) 45%, transparent);
-  --danger: #E88A8A;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --bg: var(--paper);
+  --text: var(--ink);
+  --border: var(--line);
+  --accent: var(--ink);
+  --accent-text: var(--paper);
+  --chip: transparent;
 
-  --radius: 12px;
-  --radius-lg: 20px;
-  --gap: 16px;
-  --space: 24px;
-  --sidebar-w: 260px;
-}
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-[data-theme='light'] {
-  --bg: var(--c-100);
-  --surface: #FFFFFF;
-  --surface-raised: var(--c-100);
-  --border: color-mix(in srgb, var(--c-700) 22%, transparent);
-  --text: var(--c-900);
-  --text-muted: var(--c-700);
-  --accent: var(--c-700);
-  --accent-text: var(--c-100);
-  --chip: color-mix(in srgb, var(--c-500) 35%, transparent);
-  --danger: #B23B3B;
-  --shadow: 0 8px 24px rgba(15, 42, 29, 0.10);
+  /* Skala spacing 4/8/16/24/32/48/64 */
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px;
+  --s5: 32px; --s6: 48px; --s7: 64px;
+  --gap: var(--s3);
+  --space: var(--s4);
+  --radius: 8px;
+  --radius-lg: 12px;
 }

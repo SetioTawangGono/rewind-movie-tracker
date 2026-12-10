@@ -16,21 +16,25 @@ const STATUS_CLASS = {
   dihentikan: 'chip--dropped',
 };
 
-function card(t) {
+function card(t, i) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
   const rating = t.rating == null ? '-' : `★ ${t.rating}`;
   const year = t.year == null ? '-' : t.year;
   const status = STATUS_LABEL[t.status] ?? t.status;
+  const no = String(i + 1).padStart(3, '0');
 
   return `<a class="poster-card" href="detail.html?id=${escapeHtml(t.id)}">
-    <img class="poster-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
-    <div class="poster-card__body">
-      <div class="poster-card__title">${name}</div>
-      <div class="poster-card__meta"><span>${year}</span><span>${rating}</span></div>
+    <span class="clip" style="display:block">
+      <img class="poster-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
+      <span class="clip__cap" style="display:block">Arsip ${no}</span>
+    </span>
+    <span class="poster-card__body">
+      <span class="poster-card__title">${name}</span>
+      <span class="poster-card__meta"><span>${year}</span><span>${rating}</span></span>
       <span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span>
-      ${progress ? `<div class="muted">${escapeHtml(progress)}</div>` : ''}
-    </div>
+      ${progress ? `<span class="muted" style="font-size:14px">${escapeHtml(progress)}</span>` : ''}
+    </span>
   </a>`;
 }
 

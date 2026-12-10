@@ -24,7 +24,7 @@ function options(values) {
 export async function initKoleksi(main, redirect) {
   main.innerHTML = `
     <div class="page-head">
-      <h1>Koleksi</h1>
+      <div><p class="eyebrow">Arsipmu</p><h1>Koleksi</h1></div>
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">

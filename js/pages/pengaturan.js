@@ -11,8 +11,8 @@ const COUNTRIES = [
 
 export function initPengaturan(main, { getProfile, updateProfile, redirect }) {
   main.innerHTML = `
-    <div class="page-head"><h1>Pengaturan</h1></div>
-    <form class="card form-card stack" id="settings-form">
+    <div class="page-head"><div><p class="eyebrow">Akun</p><h1>Pengaturan</h1></div></div>
+    <form class="card ticket form-card stack" id="settings-form">
       <div class="field">
         <label for="display-name">Nama tampilan</label>
         <input class="input" id="display-name" type="text" placeholder="[Nama]">

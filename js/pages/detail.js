@@ -16,6 +16,12 @@ const STATUS_OPTIONS = [
 ];
 
 const TYPE_LABEL = { film: 'Film', series: 'Series' };
+const STATUS_STAMP = {
+  mau_ditonton: ['MAU', 'stamp--plan'],
+  sedang_ditonton: ['JALAN', ''],
+  selesai: ['TAMAT', 'stamp--done'],
+  dihentikan: ['STOP', 'stamp--dropped'],
+};
 const KIND_LABEL = { subscription: 'Langganan', rent: 'Sewa', buy: 'Beli', free: 'Gratis' };
 const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -106,13 +112,19 @@ export async function initDetail(main, redirect) {
     ? `<p>${escapeHtml(t.overview)}</p>`
     : '<p class="muted">Tanpa sinopsis</p>';
 
+  const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? [t.status, ''];
   main.innerHTML = `
     <div class="page-head">
+      <div><p class="eyebrow">Detail arsip</p></div>
       <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
-    <div class="detail">
+    <div class="detail ticket">
       <div class="detail__side">
-        <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+        <span class="clip" style="display:block;width:100%">
+          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+          <span class="clip__cap" style="display:block">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</span>
+        </span>
+        <span class="stamp ${stampCls}" id="status-stamp">${escapeHtml(stampLabel)}</span>
         <div class="detail__rating-big">
           <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
           <span class="detail__rating-big-label">dari 10 · rating kamu</span>
@@ -165,6 +177,7 @@ export async function initDetail(main, redirect) {
             : ''
         }
 
+        <div class="ticket__perf" aria-hidden="true"></div>
         <div class="row">
           <button class="btn" id="save" type="button">Simpan</button>
           <button class="btn btn--danger" id="delete" type="button">Hapus</button>
@@ -234,6 +247,12 @@ export async function initDetail(main, redirect) {
     saveBtn.disabled = true;
     try {
       t = await updateTitle(t.id, patch);
+      const stampEl = main.querySelector('#status-stamp');
+      if (stampEl) {
+        const [label, cls] = STATUS_STAMP[t.status] ?? [t.status, ''];
+        stampEl.textContent = label;
+        stampEl.className = `stamp ${cls}`;
+      }
       showToast('Tersimpan', false);
     } catch (err) {
       if (redirect && handleAuthError(err, redirect)) return;

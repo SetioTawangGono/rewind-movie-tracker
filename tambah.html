@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tambah judul · Rewind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,900&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -15,10 +18,10 @@
     .tambah-result { display: flex; align-items: center; gap: 14px; }
     .tambah-result__img {
       width: 60px; aspect-ratio: 2/3; object-fit: cover;
-      border-radius: 8px; background: var(--c-500); flex-shrink: 0;
+      border: 3px solid #fff; box-shadow: var(--shadow); transform: rotate(-1.5deg); background: var(--line); flex-shrink: 0;
     }
     .tambah-result__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-    .tambah-result__title { font-weight: 600; }
+    .tambah-result__title { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
     .tambah-result__meta { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
     .tambah-manual-link { display: inline-block; }
     @media (max-width: 900px) {

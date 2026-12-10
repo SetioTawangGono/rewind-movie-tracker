@@ -1,48 +1,77 @@
 <!doctype html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rewind · Catat semua yang kamu tonton</title>
+  <title>Rewind · Arsip tontonanmu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,900&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
-    .landing { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-    .landing__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 24px 0; }
-    .landing__brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
-    .landing__brand svg { width: 28px; height: 28px; }
-    .landing__hero { text-align: center; padding: 56px 0 8px; }
-    .landing__hero h1 { font-size: clamp(30px, 6.5vw, 44px); margin-bottom: 12px; }
-    .landing__hero p { color: var(--text-muted); margin-bottom: 28px; }
-    .landing__actions { justify-content: center; flex-wrap: wrap; }
-    .landing__visual { position: relative; margin: 36px 0 44px; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
-    .landing__visual img { width: 100%; }
-    .landing__visual::after {
-      content: ''; position: absolute; inset: 0; pointer-events: none;
-      background: linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--c-900) 82%, transparent));
+    .landing { max-width: 1120px; margin: 0 auto; padding: 0 var(--s4); }
+    .landing__top {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: var(--s3); padding: var(--s4) 0;
+      border-bottom: 2px solid var(--ink);
     }
-    .landing__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 44px; }
-    .landing__features { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin-bottom: 40px; }
-    .landing__feature-icon { width: 30px; height: 30px; color: var(--c-500); margin-bottom: 10px; }
-    .landing__footer { text-align: center; color: var(--text-muted); font-size: 13px; padding: 32px 0; }
-    @media (max-width: 800px) { .landing__features { grid-template-columns: 1fr; } }
-    @media (max-width: 640px) {
-      .landing { padding: 0 16px; }
-      .landing__hero { padding-top: 36px; }
-      .landing__stats { grid-template-columns: 1fr; }
-      .landing__stats .stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-      .landing__stats .stat__value { margin-top: 0; }
+    .landing__hero {
+      display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--s6);
+      align-items: center; padding: var(--s7) 0 var(--s6);
+    }
+    .landing__hero h1 { font-size: 48px; max-width: 12ch; }
+    .landing__hero h1 em { font-style: italic; color: var(--stamp-text); }
+    .landing__hero p { font-size: 18px; color: var(--ink-soft); max-width: 46ch; }
+    .landing__actions { flex-wrap: wrap; margin-top: var(--s4); }
+    /* Kliping contoh arsip: murni tipografi kertas, bukan tangkapan desain lama */
+    .landing__clipboard { position: relative; min-height: 360px; }
+    .landing__clip {
+      margin: 0; position: absolute; width: 168px; background: #fff;
+      border: 1px solid var(--line); box-shadow: var(--shadow);
+      padding: 8px 8px 0;
+    }
+    .landing__clip-art {
+      aspect-ratio: 2/3; display: flex; align-items: flex-end; padding: var(--s3);
+      color: #fff; font-family: var(--font-display); font-weight: 900;
+      font-size: 20px; line-height: 1.1;
+    }
+    .landing__clip figcaption {
+      font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--text-muted); padding: var(--s2) 2px;
+    }
+    .landing__clip--1 { left: 4%; top: 8px; transform: rotate(-4deg); }
+    .landing__clip--1 .landing__clip-art { background: #14532D; }
+    .landing__clip--2 { left: 38%; top: 64px; transform: rotate(2.5deg); z-index: 1; }
+    .landing__clip--2 .landing__clip-art { background: #9A3412; }
+    .landing__clip--3 { right: 0; top: 0; transform: rotate(5deg); }
+    .landing__clip--3 .landing__clip-art { background: #1E3A5F; }
+    .landing__clip .stamp { position: absolute; top: var(--s3); right: calc(-1 * var(--s3)); z-index: 2; }
+    .landing__section { padding: var(--s5) 0; }
+    .landing__footer {
+      border-top: 2px solid var(--ink); color: var(--text-muted);
+      font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em;
+      padding: var(--s4) 0 var(--s6); display: flex; justify-content: space-between;
+      gap: var(--s3); flex-wrap: wrap;
+    }
+    @media (max-width: 860px) {
+      .landing__hero { grid-template-columns: 1fr; padding-top: var(--s6); }
+      .landing__clipboard { min-height: 320px; max-width: 480px; }
+    }
+    @media (max-width: 560px) {
+      .landing { padding: 0 var(--s3); }
+      .landing__hero h1 { font-size: 36px; }
+      .landing__clip { width: 128px; }
+      .landing__clipboard { min-height: 280px; }
+      .landing__clip--3 { right: 14px; }
     }
   </style>
 </head>
 <body>
   <div class="landing">
     <header class="landing__top">
-      <div class="landing__brand">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 18v-6h6"/></svg>
-        <span>Rewind</span>
-      </div>
+      <a class="brand" href="index.html" aria-label="Rewind">Rewind<b>.</b></a>
       <div class="row">
         <a class="btn btn--ghost" href="login.html">Masuk</a>
         <a class="btn" href="login.html#daftar">Daftar</a>
@@ -50,43 +79,59 @@
     </header>
 
     <section class="landing__hero">
-      <h1>Catat semua yang kamu tonton.</h1>
-      <p>Rewind menyimpan film dan series-mu, lengkap dengan poster, progres, dan tempat nonton.</p>
-      <div class="row landing__actions">
-        <a class="btn" href="login.html#daftar">Mulai</a>
-        <a class="btn btn--ghost" href="login.html">Lihat demo</a>
+      <div>
+        <p class="eyebrow">Arsip tontonan pribadi</p>
+        <h1>Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
+        <p>Rewind mencatat film dan series yang kamu tonton: poster, status, progres episode, rating, dan catatanmu sendiri. Berhenti di tengah jalan? Besok tinggal lanjut.</p>
+        <div class="row landing__actions">
+          <a class="btn" href="login.html#daftar">Mulai arsipkan tontonanmu</a>
+          <a class="btn btn--ghost" href="login.html">Sudah punya akun</a>
+        </div>
       </div>
-      <div class="landing__visual">
-        <img src="design/03-Dashboard.png" alt="Tampilan dashboard Rewind berisi koleksi dan progres tontonan" loading="lazy">
+      <div class="landing__clipboard" aria-hidden="true">
+        <figure class="landing__clip landing__clip--1">
+          <div class="landing__clip-art">Sudah<br>tamat</div>
+          <figcaption>Arsip 001 · Film</figcaption>
+          <span class="stamp stamp--done">Tamat</span>
+        </figure>
+        <figure class="landing__clip landing__clip--2">
+          <div class="landing__clip-art">Lagi<br>jalan</div>
+          <figcaption>Arsip 002 · Series</figcaption>
+          <span class="stamp">Jalan</span>
+        </figure>
+        <figure class="landing__clip landing__clip--3">
+          <div class="landing__clip-art">Nanti<br>dulu</div>
+          <figcaption>Arsip 003 · Film</figcaption>
+          <span class="stamp stamp--plan">Mau</span>
+        </figure>
       </div>
     </section>
 
-    <section class="landing__features">
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        <h3>Koleksi berposter</h3>
-        <p class="muted">Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi.</p>
-      </article>
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>
-        <h3>Lanjut nonton</h3>
-        <p class="muted">Catat season dan episode agar mudah melanjutkan series-mu.</p>
-      </article>
-      <article class="card card--raised">
-        <svg class="landing__feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
-        <h3>Tersedia di Indonesia</h3>
-        <p class="muted">Lihat pilihan langganan, sewa, beli, dan gratis di Indonesia.</p>
-      </article>
+    <section class="landing__section">
+      <p class="eyebrow">Cara kerjanya</p>
+      <h2 style="margin-bottom:var(--s4)">Tiga hal, itu saja.</h2>
+      <div class="feature-list">
+        <article class="feature-row">
+          <span class="feature-row__no">01</span>
+          <h3>Koleksi berposter</h3>
+          <p>Simpan judul, status, rating, dan catatan dalam satu koleksi pribadi. Cari judulnya lewat TMDB, posternya ikut masuk arsip.</p>
+        </article>
+        <article class="feature-row">
+          <span class="feature-row__no">02</span>
+          <h3>Lanjut nonton</h3>
+          <p>Catat season dan episode terakhirmu. Dashboard selalu menunjukkan tontonan yang lagi jalan paling depan.</p>
+        </article>
+        <article class="feature-row">
+          <span class="feature-row__no">03</span>
+          <h3>Tersedia di Indonesia</h3>
+          <p>Lihat pilihan langganan, sewa, beli, dan gratis untuk tiap judul, sesuai negara di pengaturanmu.</p>
+        </article>
+      </div>
     </section>
-
-    <div class="stats landing__stats">
-      <div class="stat card"><div class="stat__label">Total judul</div><div class="stat__value">48</div></div>
-      <div class="stat card"><div class="stat__label">Selesai</div><div class="stat__value">31</div></div>
-      <div class="stat card"><div class="stat__label">Sedang ditonton</div><div class="stat__value">4</div></div>
-    </div>
 
     <footer class="landing__footer">
-      Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      <span>Rewind. Arsip tontonanmu.</span>
+      <span>Data dari TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
     </footer>
   </div>
 </body>

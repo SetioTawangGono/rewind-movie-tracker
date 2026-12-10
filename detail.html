@@ -1,23 +1,24 @@
 <!doctype html>
-<html lang="id" data-theme="dark">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Detail · Rewind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,900&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <style>
     .detail {
       display: grid; grid-template-columns: minmax(220px, 320px) 1fr;
-      gap: var(--space); align-items: start;
-      background: linear-gradient(165deg, color-mix(in srgb, var(--c-500) 26%, transparent), transparent 62%);
-      border-radius: var(--radius-lg);
-      padding: clamp(12px, 3vw, 28px);
+      gap: var(--s5); align-items: start;
+      padding: var(--s4);
     }
     .detail__poster {
       aspect-ratio: 2/3; width: 100%; object-fit: cover;
-      border-radius: var(--radius-lg); background: var(--c-500);
+      background: var(--line);
     }
     .detail__meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .detail__progress { align-items: flex-end; }

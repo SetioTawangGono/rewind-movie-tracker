@@ -13,7 +13,7 @@ const invoke = (name, body) => supabase.functions.invoke(name, { body });
  */
 export function initTambah(main, redirect) {
   main.innerHTML = `
-    <div class="page-head"><h1>Tambah judul</h1></div>
+    <div class="page-head"><div><p class="eyebrow">Judul baru</p><h1>Tambah judul</h1></div></div>
     <div class="stack">
       <input class="input" id="q" type="search" placeholder="Cari film atau series..." aria-label="Cari film atau series">
       <div id="msg" role="status" aria-live="polite"></div>
@@ -24,7 +24,7 @@ export function initTambah(main, redirect) {
         </section>
         <div class="stack">
           <a class="tambah-manual-link" id="manual-link" href="#manual-form">Tidak ketemu? Isi manual</a>
-          <section class="card card--raised">
+          <section class="card ticket">
           <form id="manual-form" class="stack">
             <div class="segment" id="manual-type" role="group" aria-label="Tipe">
               <button class="segment__item" type="button" data-type="film" aria-pressed="true">Film</button>
