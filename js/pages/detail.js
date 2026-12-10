@@ -19,6 +19,8 @@ import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
+import { createDebouncedAutosave } from '../logic/polish.js';
+import { attachPosterGlow } from '../ui/poster-glow.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -189,8 +191,12 @@ export async function initDetail(main, redirect) {
   const year = t.year == null ? '' : `<span>${t.year}</span>`;
   const type = `<span class="chip chip--accent">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
   const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(genreLabel(g))}</span>`).join('');
+  const overviewLong = (t.overview ?? '').length > 280;
   const overview = t.overview
-    ? `<p>${escapeHtml(t.overview)}</p>`
+    ? `<div class="overview-fold${overviewLong ? '' : ' is-open'}" id="overview-fold">
+        <p class="overview-fold__text">${escapeHtml(t.overview)}</p>
+        ${overviewLong ? '<button class="overview-fold__toggle" id="overview-toggle" type="button" aria-expanded="false">Baca selengkapnya</button>' : ''}
+      </div>`
     : '<p class="muted">Tanpa sinopsis</p>';
 
   const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? [t.status, ''];
@@ -254,7 +260,8 @@ export async function initDetail(main, redirect) {
 
         <div class="field">
           <label for="notes">Catatan</label>
-          <textarea class="textarea" id="notes">${escapeHtml(t.notes ?? '')}</textarea>
+          <textarea class="textarea" id="notes" placeholder="Tulis kesanmu, tersimpan otomatis…">${escapeHtml(t.notes ?? '')}</textarea>
+          <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
         </div>
 
         ${
@@ -299,6 +306,46 @@ export async function initDetail(main, redirect) {
   const seasonEl = main.querySelector('#season');
   const episodeEl = main.querySelector('#episode');
   const toast = main.querySelector('#toast');
+  attachPosterGlow(main);
+
+  // Sinopsis lipat 3 baris.
+  const overviewToggle = main.querySelector('#overview-toggle');
+  overviewToggle?.addEventListener('click', () => {
+    const fold = main.querySelector('#overview-fold');
+    const open = fold.classList.toggle('is-open');
+    overviewToggle.textContent = open ? 'Tutup' : 'Baca selengkapnya';
+    overviewToggle.setAttribute('aria-expanded', String(open));
+  });
+
+  // Catatan auto-save: debounce 800ms, indikator status, rollback bila gagal.
+  const notesStatus = main.querySelector('#notes-status');
+  let savedNotes = t.notes ?? '';
+  const notesAutosave = createDebouncedAutosave({
+    delay: 800,
+    save: async (value) => {
+      notesStatus.className = 'notes-status';
+      notesStatus.textContent = 'Menyimpan…';
+      try {
+        t = await updateTitle(t.id, { notes: value.trim() || null });
+        savedNotes = value;
+        notesStatus.textContent = 'Tersimpan otomatis';
+      } catch (err) {
+        notesEl.value = savedNotes;
+        notesStatus.className = 'notes-status is-error';
+        notesStatus.innerHTML = 'Gagal menyimpan, teks dikembalikan. <button type="button" id="notes-retry">Coba lagi</button>';
+        notesStatus.querySelector('#notes-retry')?.addEventListener('click', () => {
+          notesEl.focus();
+          notesStatus.textContent = '';
+        });
+        if (redirect && handleAuthError(err, redirect)) return;
+      }
+    },
+  });
+  notesEl.addEventListener('input', () => {
+    notesStatus.className = 'notes-status';
+    notesStatus.textContent = 'Mengetik…';
+    notesAutosave.schedule(notesEl.value);
+  });
 
   let rating = t.rating;
 
@@ -475,7 +522,10 @@ export async function initDetail(main, redirect) {
     saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
     try {
       await progressSaver.flush();
+      await notesAutosave.flush();
+      patch.notes = notesEl.value.trim() || null;
       t = await updateTitle(t.id, patch);
+      savedNotes = notesEl.value;
       currentStatus = t.status;
       const stampEl = main.querySelector('#status-stamp');
       if (stampEl) {

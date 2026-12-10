@@ -1,6 +1,7 @@
 import { posterSrc } from '../logic/poster.js';
 import { escapeHtml } from '../logic/escape.js';
 import { formatProgress } from '../logic/progress.js';
+import { emptyStateHtml } from './empty.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -55,9 +56,14 @@ function card(t, i) {
  * @param {import('../types.js').Title[]} ts
  * @returns {string}
  */
-export function gridHtml(ts) {
+export function gridHtml(ts, emptyOpts) {
   if (!ts.length) {
-    return '<div class="empty"><p>Belum ada judul</p><a class="btn" href="tambah.html">Tambah judul pertamamu</a></div>';
+    return emptyStateHtml(emptyOpts ?? {
+      title: 'Belum ada judul',
+      text: 'Arsipmu masih menunggu judul pertama. Satu film saja cukup untuk memulai.',
+      ctaHref: 'tambah.html',
+      ctaLabel: 'Tambah judul pertamamu',
+    });
   }
   return `<div class="poster-grid">${ts.map(card).join('')}</div>`;
 }

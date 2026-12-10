@@ -7,6 +7,8 @@ import { posterSrc } from '../logic/poster.js';
 import { manualPreviewModel } from '../logic/manual-preview.js';
 import { validatePosterFile, choosePosterSource, formatFileSize } from '../logic/poster-upload.js';
 import { uploadPoster, removePoster } from '../poster-upload.js';
+import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
+import { attachPosterGlow } from '../ui/poster-glow.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
@@ -20,7 +22,7 @@ const invoke = (name, body) => supabase.functions.invoke(name, { body });
  */
 export function initTambah(main, redirect) {
   main.innerHTML = `
-    <div class="page-head"><div><p class="eyebrow">Judul baru</p><h1>Mau ngarsip apa hari ini?</h1></div></div>
+    <div class="page-head page-head--title"><div><p class="eyebrow">Judul baru</p><h1>Mau ngarsip apa <em>hari ini?</em></h1></div></div>
     <div class="stack stack--lg">
       <div class="tambah-search">
         <input class="input tambah-search__input" id="q" type="search" placeholder="Cari film atau series..." aria-label="Cari film atau series">
@@ -126,6 +128,7 @@ export function initTambah(main, redirect) {
   const saran = main.querySelector('#saran');
   const form = main.querySelector('#manual-form');
   const manualError = main.querySelector('#manual-error');
+  attachPosterGlow(main);
   let manualType = 'film';
   let seq = 0;
   let timer;
@@ -142,7 +145,12 @@ export function initTambah(main, redirect) {
 
   function renderResults(found) {
     if (!found.length) {
-      results.innerHTML = '<p class="muted">Tidak ada hasil.</p>';
+      results.innerHTML = emptyStateHtml({
+        title: 'Tidak ada hasil',
+        text: 'TMDB belum kenal judul itu. Coba ejaan lain, atau isi manual di jalan belakang bawah.',
+        poster: 'inception',
+      });
+      mountEmptyPosters(results);
       return;
     }
     results.innerHTML = found.map((r, i) => `
@@ -474,6 +482,12 @@ export function initTambah(main, redirect) {
     updateManualPreview();
     showMessage('Ditambahkan ke koleksi', 'ok');
   });
+
+  const initialQuery = new URLSearchParams(location.search).get('q');
+  if (initialQuery) {
+    q.value = initialQuery;
+    doSearch(initialQuery);
+  }
 
   loadSaran().catch(() => {
     // Saran murni pengayaan; kegagalan apa pun tidak boleh mengganggu halaman.

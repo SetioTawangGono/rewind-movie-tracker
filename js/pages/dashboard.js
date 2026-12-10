@@ -8,6 +8,9 @@ import { posterSrc } from '../logic/poster.js';
 import { filterTitles } from '../logic/filters.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
+import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
+import { attachPosterGlow } from '../ui/poster-glow.js';
+import { countUpValue, formatNumberID } from '../logic/polish.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -72,8 +75,44 @@ function continueHtml(ts) {
   return `<div class="rail" role="list" aria-label="Sedang ditonton">${ts.map((t, i) => railCard(t, i)).join('')}</div>`;
 }
 
-function stat(label, value) {
-  return `<div class="stat"><div class="stat__value">${value}</div><div class="stat__label">${label}</div></div>`;
+function stat(label, value, decimals = 0) {
+  const numeric = typeof value === 'number' && Number.isFinite(value);
+  const shown = numeric ? formatNumberID(0, decimals) : value;
+  const attrs = numeric ? ` data-count="${value}" data-decimals="${decimals}"` : '';
+  return `<div class="stat"><div class="stat__value"${attrs}>${shown}</div><div class="stat__label">${label}</div></div>`;
+}
+
+/** Angka statistik menghitung naik 800ms sekali saat masuk viewport. */
+function animateStats(main) {
+  const els = [...main.querySelectorAll('[data-count]')];
+  if (!els.length) return;
+  const finish = () => els.forEach((el) => {
+    el.textContent = formatNumberID(Number(el.dataset.count), Number(el.dataset.decimals));
+  });
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+  let started = false;
+  const run = () => {
+    if (started) return;
+    started = true;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - t0) / 800);
+      els.forEach((el) => {
+        el.textContent = formatNumberID(
+          countUpValue(Number(el.dataset.count), progress),
+          Number(el.dataset.decimals),
+        );
+      });
+      if (progress < 1) requestAnimationFrame(tick);
+      else finish();
+    };
+    requestAnimationFrame(tick);
+  };
+  if (!('IntersectionObserver' in window)) { run(); return; }
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); run(); }
+  }, { threshold: 0.3 });
+  io.observe(els[0].closest('.stats') ?? els[0]);
 }
 
 function latestTable(ts) {
@@ -139,7 +178,7 @@ export async function initDashboard(main, redirect) {
   }
 
   const { byStatus, averageRating } = summarize(titles);
-  const avg = averageRating == null ? '-' : averageRating.toFixed(1).replace('.', ',');
+  const avg = averageRating == null ? '-' : averageRating;
   const name = escapeHtml(profile?.display_name || 'Kamu');
 
   const continueWatching = titles.filter(isContinueWatching);
@@ -165,15 +204,17 @@ export async function initDashboard(main, redirect) {
         </div>
         ${latestTable(titles)}
       </section>`
-    : `<div class="empty">
-        <p>Koleksimu masih kosong</p>
-        <a class="btn" href="tambah.html">Tambah judul pertamamu</a>
-      </div>`;
+    : emptyStateHtml({
+        title: 'Koleksimu masih kosong',
+        text: 'Layarnya masih gelap, arsipnya belum ada isinya. Tambah satu judul dan bioskop pribadimu mulai hidup.',
+        ctaHref: 'tambah.html',
+        ctaLabel: 'Tambah judul pertamamu',
+      });
 
   main.innerHTML = `
-    <div class="page-head">
+    <div class="page-head page-head--title">
       <div>
-        <p class="eyebrow">Dashboard</p>
+        <p class="eyebrow">Dashboard · Bioskop pribadimu</p>
         <h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
       </div>
       <a class="btn" href="tambah.html">+ Tambah judul</a>
@@ -184,11 +225,15 @@ export async function initDashboard(main, redirect) {
         ${stat('Total judul', titles.length)}
         ${stat('Tamat', byStatus.selesai)}
         ${stat('Sedang jalan', byStatus.sedang_ditonton)}
-        ${stat('Rata-rata rating', avg)}
+        ${stat('Rata-rata rating', avg, 1)}
       </div>
       ${body}
     </div>
   `;
+
+  animateStats(main);
+  mountEmptyPosters(main);
+  attachPosterGlow(main);
 
   // +1 episode optimistic di kartu rel, dengan toast Urungkan.
   const byId = new Map(titles.map((t) => [t.id, t]));

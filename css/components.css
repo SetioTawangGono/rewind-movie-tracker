@@ -1004,3 +1004,195 @@ a.scores__src:hover { color: var(--gold); }
 .poster-card__overlay-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .koleksi-filters { flex-wrap: wrap; }
 .segment__item[aria-selected='true'] { background: var(--gold); color: #0A0A0C; }
+
+/* ============================================================
+   Poles visual+UX (10 saran): navbar menyusut, title card,
+   glow poster, chip geser, palette Ctrl+K, empty berposter,
+   bottom nav HP, grain film.
+   ============================================================ */
+
+/* 10. Grain film sangat tipis + seleksi emas (base.css) */
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 1. Navbar menyusut saat scroll */
+.topbar { transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.topbar__inner { padding-top: 20px; padding-bottom: 20px; transition: padding var(--dur) var(--ease-out); }
+.topbar .brand { transition: font-size var(--dur) var(--ease-out); }
+.topbar.is-scrolled {
+  background: rgba(10, 10, 12, 0.88);
+  border-bottom-color: rgba(228, 192, 99, 0.45);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+.topbar.is-scrolled .topbar__inner { padding-top: 10px; padding-bottom: 10px; }
+.topbar.is-scrolled .brand { font-size: 24px; }
+.topbar__search {
+  display: inline-flex; align-items: center; gap: var(--s2);
+  background: rgba(255,255,255,0.04); border: 1px solid var(--line-strong);
+  border-radius: 999px; color: var(--text-muted); cursor: pointer;
+  padding: 7px 12px; font-size: 13px; font-weight: 600;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.topbar__search:hover { border-color: rgba(228,192,99,0.6); color: var(--text-warm); }
+.topbar__search:active { transform: scale(0.97); }
+.topbar__search svg { width: 15px; height: 15px; }
+.topbar__search kbd {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
+  border: 1px solid var(--line-strong); border-radius: 4px; padding: 1px 5px;
+  color: var(--text-muted); background: rgba(0,0,0,0.35);
+}
+
+/* 2. Judul halaman title card */
+.page-head--title { margin-bottom: var(--s5); }
+.page-head--title h1 { font-size: clamp(40px, 5.5vw, 56px); line-height: 1.04; }
+.page-head--title h1 em { font-style: italic; color: var(--gold); }
+
+/* 3. Glow poster berwarna (warna diset JS via --glow) */
+.poster-card__poster, .rail-card__poster, .saran-card .clip, .detail-hero__poster {
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.poster-card:hover .poster-card__poster, .poster-card:focus-visible .poster-card__poster,
+.rail-card__poster:hover, .rail-card__poster:focus-visible,
+.saran-card:hover .clip, .detail-hero__poster:hover {
+  box-shadow: 0 18px 44px var(--glow, rgba(228,192,99,0.35)), 0 14px 34px rgba(0,0,0,0.5);
+}
+
+/* 5. Filter koleksi chip geser horizontal */
+.chip-rail-wrap { display: flex; flex-direction: column; gap: var(--s2); }
+.chip-rail-label {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
+}
+.chip-rail {
+  display: flex; gap: var(--s2); overflow-x: auto; padding: 2px 2px var(--s2);
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.chip-rail::-webkit-scrollbar { display: none; }
+.chip-rail .filter-chip { flex: 0 0 auto; white-space: nowrap; }
+.filter-chip[aria-pressed='true'] { background: var(--gold); border-color: var(--gold); color: #0A0A0C; }
+.chip-rail .filter-chip small { opacity: 0.65; font-family: var(--font-mono); font-size: 11px; }
+.koleksi-filters { display: flex; gap: var(--s3); flex-wrap: wrap; }
+.koleksi-filters .select { width: auto; }
+
+/* 6. Pencarian global Ctrl+K */
+.palette-backdrop {
+  position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.66);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.palette-backdrop[hidden], .palette[hidden] { display: none; }
+.palette {
+  position: fixed; z-index: 71; left: 50%; top: 12vh; transform: translateX(-50%);
+  width: min(620px, calc(100vw - 32px));
+  background: rgba(18, 18, 20, 0.92); border: 1px solid rgba(228,192,99,0.4);
+  border-radius: var(--radius-lg); box-shadow: 0 32px 80px rgba(0,0,0,0.65);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  overflow: hidden; animation: palette-in var(--dur) var(--ease-out) both;
+}
+@keyframes palette-in { from { opacity: 0; transform: translate(-50%, -10px) scale(0.98); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+.palette__box {
+  display: flex; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line);
+}
+.palette__icon { width: 20px; height: 20px; color: var(--gold); flex-shrink: 0; }
+.palette__input {
+  flex: 1; min-width: 0; background: none; border: 0; outline: none;
+  color: var(--text-warm); font-size: 18px;
+}
+.palette__input::placeholder { color: #8A857C; }
+.palette__kbd {
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+  border: 1px solid var(--line-strong); border-radius: 4px; padding: 2px 6px;
+}
+.palette__list { max-height: min(52vh, 460px); overflow-y: auto; padding: var(--s2); }
+.palette__group {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+  margin: var(--s2) var(--s2) var(--s1);
+}
+.palette__item {
+  display: flex; align-items: center; gap: var(--s3); width: 100%;
+  padding: var(--s2); border: 1px solid transparent; border-radius: var(--radius);
+  background: none; cursor: pointer; text-align: left; color: var(--text-warm);
+}
+.palette__item img { width: 38px; aspect-ratio: 2/3; object-fit: cover; border-radius: 5px; background: var(--surface); flex-shrink: 0; }
+.palette__item.is-active { background: rgba(228,192,99,0.1); border-color: rgba(228,192,99,0.45); }
+.palette__item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.palette__item-title { font-family: var(--font-display); font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette__item-meta { font-size: 12px; color: var(--text-muted); }
+.palette__item-tag {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--gold); border: 1px solid rgba(228,192,99,0.45); border-radius: 4px; padding: 2px 6px;
+}
+.palette__empty { color: var(--text-muted); padding: var(--s4); margin: 0; text-align: center; }
+.palette__hint {
+  margin: 0; padding: var(--s2) var(--s4); border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);
+}
+
+/* 7. Sinopsis lipat + indikator auto-save catatan */
+.overview-fold { max-width: 68ch; }
+.overview-fold__text {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--ink-soft); margin: 0;
+}
+.overview-fold.is-open .overview-fold__text { -webkit-line-clamp: unset; }
+.overview-fold__toggle {
+  background: none; border: 0; cursor: pointer; padding: var(--s1) 0;
+  color: var(--gold); font-weight: 700; font-size: 14px;
+}
+.notes-status { font-size: 12px; font-family: var(--font-mono); letter-spacing: 0.04em; color: var(--text-muted); min-height: 16px; }
+.notes-status.is-error { color: var(--danger); }
+.notes-status button { background: none; border: 0; cursor: pointer; color: var(--gold); font: inherit; font-weight: 700; padding: 0; }
+
+/* 8. Empty state berposter */
+.empty--poster { position: relative; overflow: hidden; padding-top: var(--s6); }
+.empty__posters { display: flex; justify-content: center; align-items: flex-end; height: 148px; margin-bottom: var(--s2); }
+.empty__poster {
+  width: 88px; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface);
+  opacity: 0.55; box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+  animation: empty-float 6s ease-in-out infinite;
+}
+.empty__poster--a { transform: rotate(-7deg) translateX(18px); animation-delay: -2s; }
+.empty__poster--b { width: 104px; opacity: 0.8; z-index: 1; }
+.empty__poster--c { transform: rotate(7deg) translateX(-18px); animation-delay: -4s; }
+@keyframes empty-float { 0%,100% { margin-bottom: 0; } 50% { margin-bottom: 8px; } }
+.empty__text { color: var(--text-muted); max-width: 44ch; }
+.empty--poster .btn { margin-top: var(--s2); }
+
+/* 9. Bottom navigation HP */
+.bottom-nav { display: none; }
+@media (max-width: 760px) {
+  .bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    background: rgba(10, 10, 12, 0.82);
+    -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+    border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  .bottom-nav__item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px 2px; border: 0; background: none; cursor: pointer;
+    color: var(--text-muted); text-decoration: none; font-size: 11px; font-weight: 600;
+    border-radius: 10px; position: relative;
+    transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  }
+  .bottom-nav__item svg { width: 22px; height: 22px; }
+  .bottom-nav__item:active { transform: scale(0.94); }
+  .bottom-nav__item[aria-current='page'] { color: var(--gold); }
+  .bottom-nav__item[aria-current='page']::before {
+    content: ''; position: absolute; top: -7px; width: 26px; height: 2px;
+    border-radius: 999px; background: var(--gold);
+  }
+  .app__main { padding-bottom: calc(var(--s7) + 72px + env(safe-area-inset-bottom)); }
+  .toast-float { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .palette { top: 6vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty__poster, .palette { animation: none; }
+  .topbar, .topbar__inner, .topbar .brand { transition: none; }
+}

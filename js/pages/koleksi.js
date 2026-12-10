@@ -4,6 +4,9 @@ import { genreLabel } from '../logic/genres.js';
 import { gridHtml } from '../ui/grid.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
+import { collectGenres } from '../logic/polish.js';
+import { mountEmptyPosters } from '../ui/empty.js';
+import { attachPosterGlow } from '../ui/poster-glow.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -23,26 +26,37 @@ function options(values) {
  */
 export async function initKoleksi(main, redirect) {
   main.innerHTML = `
-    <div class="page-head">
-      <div><p class="eyebrow">Arsipmu</p><h1>Koleksi</h1></div>
+    <div class="page-head page-head--title">
+      <div><p class="eyebrow">Arsipmu</p><h1>Koleksi <em>poster</em></h1></div>
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">
       <input class="input" id="q" type="search" placeholder="Cari judul..." aria-label="Cari judul">
-      <div class="row koleksi-filters">
-        <div class="segment" id="type" role="group" aria-label="Tipe">
-          <button class="segment__item" type="button" data-type="" aria-pressed="true">Semua</button>
-          <button class="segment__item" type="button" data-type="film" aria-pressed="false">Film</button>
-          <button class="segment__item" type="button" data-type="series" aria-pressed="false">Series</button>
-        </div>
-        <div class="filter-chips" id="status" role="group" aria-label="Status">
+      <div class="chip-rail-wrap">
+        <span class="chip-rail-label">Status</span>
+        <div class="chip-rail" id="status" role="group" aria-label="Status">
           <button class="filter-chip" type="button" data-status="" aria-pressed="true">Semua</button>
           ${STATUS_OPTIONS.map(
             ([value, label]) =>
               `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="false">${escapeHtml(label)}</button>`
           ).join('')}
         </div>
-        <select class="select" id="genre" aria-label="Genre"><option value="">Genre</option></select>
+      </div>
+      <div class="chip-rail-wrap">
+        <span class="chip-rail-label">Tipe</span>
+        <div class="chip-rail" id="type" role="group" aria-label="Tipe">
+          <button class="filter-chip" type="button" data-type="" aria-pressed="true">Semua</button>
+          <button class="filter-chip" type="button" data-type="film" aria-pressed="false">Film</button>
+          <button class="filter-chip" type="button" data-type="series" aria-pressed="false">Series</button>
+        </div>
+      </div>
+      <div class="chip-rail-wrap" id="genre-wrap" hidden>
+        <span class="chip-rail-label">Genre</span>
+        <div class="chip-rail" id="genre" role="group" aria-label="Genre">
+          <button class="filter-chip" type="button" data-genre="" aria-pressed="true">Semua genre</button>
+        </div>
+      </div>
+      <div class="row koleksi-filters">
         <select class="select" id="tahun" aria-label="Tahun"><option value="">Tahun</option></select>
         <select class="select" id="rating-min" aria-label="Rating minimum">
           <option value="">Rating minimum</option>
@@ -57,7 +71,7 @@ export async function initKoleksi(main, redirect) {
   grid.innerHTML = '<div class="skel-grid" role="status" aria-label="Memuat koleksi">' + '<div class="skeleton skel-poster"></div>'.repeat(10) + '</div>';
   const q = main.querySelector('#q');
   const statusChips = main.querySelector('#status');
-  const genre = main.querySelector('#genre');
+  const genreChips = main.querySelector('#genre');
   const tahun = main.querySelector('#tahun');
   const ratingMin = main.querySelector('#rating-min');
 
@@ -70,47 +84,59 @@ export async function initKoleksi(main, redirect) {
     return;
   }
 
-  const genres = [...new Set(titles.flatMap((t) => t.genres ?? []))].sort();
+  const genres = collectGenres(titles);
   const years = [...new Set(titles.map((t) => t.year).filter((y) => y != null))].sort((a, b) => b - a);
-  genre.insertAdjacentHTML('beforeend', genres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(genreLabel(g))}</option>`).join(''));
+  if (genres.length) {
+    main.querySelector('#genre-wrap').hidden = false;
+    genreChips.insertAdjacentHTML('beforeend', genres.map(({ genre: g, count }) =>
+      `<button class="filter-chip" type="button" data-genre="${escapeHtml(g)}" aria-pressed="false">${escapeHtml(genreLabel(g))} <small>${count}</small></button>`
+    ).join(''));
+  }
   tahun.insertAdjacentHTML('beforeend', years.map((y) => `<option value="${y}">${y}</option>`).join(''));
 
   function readFilters() {
-    const type = main.querySelector('#type .segment__item[aria-pressed="true"]').dataset.type;
+    const type = main.querySelector('#type .filter-chip[aria-pressed="true"]').dataset.type;
     const status = statusChips.querySelector('.filter-chip[aria-pressed="true"]').dataset.status;
+    const genre = genreChips.querySelector('.filter-chip[aria-pressed="true"]')?.dataset.genre;
     return {
       query: q.value.trim(),
       type: type || undefined,
       status: status || undefined,
-      genre: genre.value || undefined,
+      genre: genre || undefined,
       year: tahun.value ? Number(tahun.value) : undefined,
       minRating: ratingMin.value ? Number(ratingMin.value) : undefined,
     };
   }
 
   function render() {
-    grid.innerHTML = gridHtml(filterTitles(titles, readFilters()));
+    const found = filterTitles(titles, readFilters());
+    grid.innerHTML = gridHtml(found, titles.length ? {
+      title: 'Tidak ada yang cocok',
+      text: 'Filter ini terlalu sempit buat arsipmu. Longgarkan satu chip, posternya balik lagi.',
+      ctaHref: 'koleksi.html',
+      ctaLabel: 'Reset filter',
+      poster: 'se7en',
+    } : undefined);
+    mountEmptyPosters(grid);
+    attachPosterGlow(grid);
   }
 
-  main.querySelectorAll('#type .segment__item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      main.querySelectorAll('#type .segment__item').forEach((b) => {
-        b.setAttribute('aria-pressed', String(b === btn));
+  function chipGroup(container, selector) {
+    container.querySelectorAll(selector).forEach((chip) => {
+      chip.addEventListener('click', () => {
+        container.querySelectorAll(selector).forEach((c) => {
+          c.setAttribute('aria-pressed', String(c === chip));
+        });
+        render();
       });
-      render();
     });
-  });
+  }
 
-  statusChips.querySelectorAll('.filter-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      statusChips.querySelectorAll('.filter-chip').forEach((c) => {
-        c.setAttribute('aria-pressed', String(c === chip));
-      });
-      render();
-    });
-  });
+  chipGroup(main.querySelector('#type'), '.filter-chip');
+  chipGroup(statusChips, '.filter-chip');
+  chipGroup(genreChips, '.filter-chip');
 
-  [q, genre, tahun, ratingMin].forEach((el) => {
+  [q, tahun, ratingMin].forEach((el) => {
     el.addEventListener(el === q ? 'input' : 'change', render);
   });
 

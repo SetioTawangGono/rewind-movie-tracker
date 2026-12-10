@@ -22,7 +22,7 @@ const COUNTRIES = [
  */
 export function initPengaturan(main, { getProfile, updateProfile, redirect, listTitles: listTitlesDep }) {
   main.innerHTML = `
-    <div class="page-head"><div><p class="eyebrow">Akun</p><h1>Kartu anggota arsip</h1></div></div>
+    <div class="page-head page-head--title"><div><p class="eyebrow">Akun · Profil</p><h1>Kartu anggota <em>arsip</em></h1></div></div>
     <div class="stack stack--lg pengaturan">
       <form class="card ticket stack" id="settings-form">
         <div class="pengaturan__head">
