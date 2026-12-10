@@ -7,6 +7,8 @@ import { handleAuthError } from '../guard.js';
 import { collectGenres } from '../logic/polish.js';
 import { mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
+import { attachPosterMorph } from '../ui/poster-morph.js';
+import { KOLEKSI_STATE_KEY, serializeKoleksiState, parseKoleksiState } from '../logic/polish2.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -62,13 +64,16 @@ export async function initKoleksi(main, redirect) {
           <option value="">Rating minimum</option>
           ${options(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => [n, `${n}+`]))}
         </select>
+        <button class="btn btn--ghost" id="reset-filter" type="button">Reset filter</button>
       </div>
       <div id="grid"></div>
     </div>
   `;
 
   const grid = main.querySelector('#grid');
-  grid.innerHTML = '<div class="skel-grid" role="status" aria-label="Memuat koleksi">' + '<div class="skeleton skel-poster"></div>'.repeat(10) + '</div>';
+  grid.innerHTML = '<div class="skel-grid" role="status" aria-label="Memuat koleksi">'
+    + '<div class="skel-card"><div class="skeleton skel-poster"></div><div class="skeleton skel-line"></div><div class="skeleton skel-line skel-line--short"></div></div>'.repeat(10)
+    + '</div>';
   const q = main.querySelector('#q');
   const statusChips = main.querySelector('#status');
   const genreChips = main.querySelector('#genre');
@@ -108,6 +113,22 @@ export async function initKoleksi(main, redirect) {
     };
   }
 
+  function currentState() {
+    const f = readFilters();
+    return {
+      q: q.value,
+      status: f.status ?? '',
+      type: f.type ?? '',
+      genre: f.genre ?? '',
+      year: tahun.value,
+      ratingMin: ratingMin.value,
+      scrollY: window.scrollY,
+    };
+  }
+  function saveState() {
+    try { sessionStorage.setItem(KOLEKSI_STATE_KEY, serializeKoleksiState(currentState())); } catch { /* abaikan */ }
+  }
+
   function render() {
     const found = filterTitles(titles, readFilters());
     grid.innerHTML = gridHtml(found, titles.length ? {
@@ -119,6 +140,12 @@ export async function initKoleksi(main, redirect) {
     } : undefined);
     mountEmptyPosters(grid);
     attachPosterGlow(grid);
+    attachPosterMorph(grid);
+    saveState();
+    // CTA reset di empty state membersihkan state tersimpan dulu.
+    grid.querySelector('.empty--poster .btn')?.addEventListener('click', () => {
+      try { sessionStorage.removeItem(KOLEKSI_STATE_KEY); } catch { /* abaikan */ }
+    });
   }
 
   function chipGroup(container, selector) {
@@ -140,5 +167,48 @@ export async function initKoleksi(main, redirect) {
     el.addEventListener(el === q ? 'input' : 'change', render);
   });
 
+  main.querySelector('#reset-filter')?.addEventListener('click', () => {
+    try { sessionStorage.removeItem(KOLEKSI_STATE_KEY); } catch { /* abaikan */ }
+    q.value = '';
+    tahun.value = '';
+    ratingMin.value = '';
+    main.querySelectorAll('.chip-rail').forEach((rail) => {
+      rail.querySelectorAll('.filter-chip').forEach((chip, i) => {
+        chip.setAttribute('aria-pressed', String(i === 0));
+      });
+    });
+    render();
+  });
+
+  // Pulihkan filter + posisi scroll saat kembali dari detail.
+  let restoredScroll = 0;
+  try {
+    const saved = parseKoleksiState(sessionStorage.getItem(KOLEKSI_STATE_KEY));
+    if (saved) {
+      q.value = saved.q;
+      const applyChip = (container, attr, value) => {
+        container?.querySelectorAll('.filter-chip').forEach((chip) => {
+          chip.setAttribute('aria-pressed', String((chip.dataset[attr] ?? '') === value));
+        });
+      };
+      applyChip(statusChips, 'status', saved.status);
+      applyChip(main.querySelector('#type'), 'type', saved.type);
+      applyChip(genreChips, 'genre', saved.genre);
+      if ([...tahun.options].some((o) => o.value === saved.year)) tahun.value = saved.year;
+      if ([...ratingMin.options].some((o) => o.value === saved.ratingMin)) ratingMin.value = saved.ratingMin;
+      restoredScroll = saved.scrollY;
+    }
+  } catch { /* state rusak: mulai bersih */ }
+
+  let scrollTimer;
+  window.addEventListener('scroll', () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(saveState, 150);
+  }, { passive: true });
+  window.addEventListener('pagehide', saveState);
+
   render();
+  if (restoredScroll > 0) {
+    requestAnimationFrame(() => window.scrollTo(0, restoredScroll));
+  }
 }

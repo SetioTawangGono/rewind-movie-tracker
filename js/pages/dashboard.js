@@ -1,4 +1,11 @@
-import { listTitles, updateTitle } from '../titles.js';
+import { listTitles, updateTitle, addTitle } from '../titles.js';
+import { supabase } from '../supabase.js';
+import { fetchMetadata, runRecommendations } from '../search.js';
+import { pickRecommendationSource, recommendationHeading } from '../logic/saran.js';
+import { attachSwipe } from '../ui/swipe.js';
+import { celebrateDone } from '../ui/celebrate.js';
+import { playProjectorClick } from '../ui/sound.js';
+import { attachPosterMorph } from '../ui/poster-morph.js';
 import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
 import { showUndoToast } from '../ui/toast.js';
 import { getProfile } from '../profile.js';
@@ -56,8 +63,10 @@ function railCard(t, i) {
     ? `<button class="btn rail-card__plus" type="button" data-plus="${escapeHtml(t.id)}" aria-label="Tandai episode berikutnya ${name}">+1 episode</button>`
     : '';
   return `<article class="rail-card" data-card="${escapeHtml(t.id)}">
+    <div class="swipe-bg" aria-hidden="true"><span class="swipe-bg__plus">+1 episode</span><span class="swipe-bg__done">Tamat</span></div>
+    <div class="swipe-inner">
     <a class="rail-card__poster" href="detail.html?id=${escapeHtml(t.id)}">
-      <img src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
+      <img src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy" draggable="false">
       ${stamp(t)}
       <span class="rail-card__no">Arsip ${arsipNo(i)}</span>
     </a>
@@ -68,7 +77,27 @@ function railCard(t, i) {
       ${progressBar(t)}
       ${plus}
     </div>
+    </div>
   </article>`;
+}
+
+function heroHtml(t) {
+  if (!t) return '';
+  const name = escapeHtml(t.title);
+  const progress = formatProgress(t);
+  return `<section class="dash-hero" id="dash-hero">
+    <div class="dash-hero__ambient" aria-hidden="true"><img src="${escapeHtml(posterSrc(t))}" alt=""></div>
+    <div class="dash-hero__scrim" aria-hidden="true"></div>
+    <div class="dash-hero__inner">
+      <p class="eyebrow">Terakhir kamu berhenti di sini</p>
+      <h2>${name}</h2>
+      <p class="dash-hero__progress" data-hero-progress>${escapeHtml(progress || (t.type === 'series' ? 'Series' : 'Film'))}</p>
+      <div class="dash-hero__actions">
+        ${t.type === 'series' ? `<button class="btn" type="button" data-plus="${escapeHtml(t.id)}">+1 episode</button>` : ''}
+        <a class="btn btn--ghost" href="detail.html?id=${escapeHtml(t.id)}">Buka detail</a>
+      </div>
+    </div>
+  </section>`;
 }
 
 function continueHtml(ts) {
@@ -149,17 +178,20 @@ function latestTable(ts) {
  */
 export async function initDashboard(main, redirect) {
   main.innerHTML = `
-    <p class="eyebrow">Dashboard</p>
-    <h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
-    <div class="stack" style="margin-top:var(--s5)">
-      <div class="stats" role="status" aria-label="Memuat dashboard">
+    <div class="page-head page-head--title"><div><p class="eyebrow">Dashboard · Bioskop pribadimu</p>
+    <h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1></div></div>
+    <div class="stack stack--lg" role="status" aria-label="Memuat dashboard">
+      <div class="skeleton skel-hero"><div class="skel-hero__inner">
+        <div class="skeleton skel-line" style="width:220px"></div>
+        <div class="skeleton skel-title"></div>
+        <div class="skeleton skel-btn"></div>
+      </div></div>
+      <div class="stats">
         <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
         <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
       </div>
       <div class="skel-rail" aria-hidden="true">
-        <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
-        <div class="skeleton skel-poster"></div><div class="skeleton skel-poster"></div>
-        <div class="skeleton skel-poster"></div>
+        ${'<div class="skel-card" style="flex:0 0 176px"><div class="skeleton skel-poster"></div><div class="skeleton skel-line"></div><div class="skeleton skel-line skel-line--short"></div></div>'.repeat(5)}
       </div>
     </div>
   `;
@@ -185,8 +217,10 @@ export async function initDashboard(main, redirect) {
   const summary = titles.length
     ? `<p class="summary-line">Halo, <strong>${name}</strong>. Kamu sedang menonton <strong>${byStatus.sedang_ditonton} judul</strong>, <strong>${byStatus.selesai} sudah tamat</strong>, dan <strong>${byStatus.mau_ditonton} menunggu</strong> di arsip.</p>`
     : `<p class="summary-line">Halo, <strong>${name}</strong>. Arsipmu masih kosong, mulai dari satu judul.</p>`;
+  const heroTitle = continueWatching[0] ?? null;
   const body = titles.length
-    ? `<section class="stack">
+    ? `${heroHtml(heroTitle)}
+      <section class="stack">
         <div>
           <p class="eyebrow">Sedang jalan</p>
           <h2>Terakhir kamu berhenti di sini</h2>
@@ -203,6 +237,13 @@ export async function initDashboard(main, redirect) {
           <h2>Baru masuk arsip</h2>
         </div>
         ${latestTable(titles)}
+      </section>
+      <section class="stack" id="dash-rekomendasi" hidden>
+        <div>
+          <p class="eyebrow">Dari arsipmu</p>
+          <h2 id="dash-rekomendasi-judul"></h2>
+        </div>
+        <div id="dash-rekomendasi-rail"></div>
       </section>`
     : emptyStateHtml({
         title: 'Koleksimu masih kosong',
@@ -234,45 +275,164 @@ export async function initDashboard(main, redirect) {
   animateStats(main);
   mountEmptyPosters(main);
   attachPosterGlow(main);
+  attachPosterMorph(main);
 
-  // +1 episode optimistic di kartu rel, dengan toast Urungkan.
   const byId = new Map(titles.map((t) => [t.id, t]));
+  const invoke = (name, body) => supabase.functions.invoke(name, { body });
+
+  // Backdrop hero dari TMDB details; gagal = ambient poster tetap tampil.
+  if (heroTitle?.tmdb_id != null) {
+    fetchMetadata(invoke, heroTitle.tmdb_id, heroTitle.type)
+      .then((meta) => {
+        if (!meta?.backdrop_url) return;
+        const hero = main.querySelector('#dash-hero');
+        const img = hero?.querySelector('.dash-hero__ambient img');
+        if (img) { img.src = meta.backdrop_url; hero.classList.add('has-backdrop'); }
+      })
+      .catch(() => {});
+  }
+
+  // +1 episode optimistic bersama: tombol kartu, tombol hero, geser kanan.
+  const savers = new Map();
+  function saverFor(t) {
+    if (!savers.has(t.id)) {
+      savers.set(t.id, createOptimisticSaver({
+        save: (episode) => updateTitle(t.id, { current_episode: episode }),
+        rollback: (episode) => { t.current_episode = episode; syncProgress(t); },
+        onError: (err) => {
+          if (redirect && handleAuthError(err, redirect)) return;
+          showUndoToast('Gagal menyimpan episode. Progres dikembalikan.');
+        },
+      }));
+    }
+    return savers.get(t.id);
+  }
+  function syncProgress(t) {
+    const card = main.querySelector(`[data-card="${CSS.escape(t.id)}"]`);
+    const el = card?.querySelector('[data-progress]');
+    if (el) el.textContent = formatProgress(t);
+    if (heroTitle?.id === t.id) {
+      const heroEl = main.querySelector('[data-hero-progress]');
+      if (heroEl) heroEl.textContent = formatProgress(t);
+    }
+  }
+  function plusEpisode(t) {
+    const prev = t.current_episode ?? null;
+    const next = stepValue(prev, 1);
+    t.current_episode = next;
+    syncProgress(t);
+    playProjectorClick();
+    const saver = saverFor(t);
+    saver.schedule(next, prev);
+    showUndoToast(`Episode ${next} ditandai`, {
+      onUndo: () => {
+        const wasPending = saver.cancelPending();
+        t.current_episode = prev;
+        syncProgress(t);
+        if (!wasPending) {
+          updateTitle(t.id, { current_episode: prev }).catch(() => {
+            t.current_episode = next;
+            syncProgress(t);
+            showUndoToast('Gagal mengurungkan.');
+          });
+        }
+      },
+    });
+  }
   main.querySelectorAll('[data-plus]').forEach((btn) => {
     const t = byId.get(btn.dataset.plus);
-    if (!t) return;
-    const card = btn.closest('[data-card]');
-    const progressEl = card?.querySelector('[data-progress]');
-    const saver = createOptimisticSaver({
-      save: (episode) => updateTitle(t.id, { current_episode: episode }),
-      rollback: (episode) => {
-        t.current_episode = episode;
-        if (progressEl) progressEl.textContent = formatProgress(t);
-      },
-      onError: (err) => {
-        if (redirect && handleAuthError(err, redirect)) return;
-        showUndoToast('Gagal menyimpan episode. Progres dikembalikan.');
+    if (t) btn.addEventListener('click', () => plusEpisode(t));
+  });
+
+  // Tandai tamat dari geser kiri: optimistic + momen tamat + urungkan.
+  function markDone(t, card) {
+    if (t.status === 'selesai') return;
+    const prevStatus = t.status;
+    const prevFinished = t.finished_on ?? null;
+    t.status = 'selesai';
+    const stampEl = card?.querySelector('.stamp');
+    if (stampEl) { stampEl.textContent = 'TAMAT'; stampEl.className = 'stamp stamp--done'; }
+    celebrateDone(stampEl);
+    playProjectorClick();
+    const patch = { status: 'selesai' };
+    if (!prevFinished) patch.finished_on = new Date().toISOString().slice(0, 10);
+    let undone = false;
+    updateTitle(t.id, patch).catch((err) => {
+      if (undone) return;
+      t.status = prevStatus;
+      if (stampEl) {
+        const [label, cls] = STATUS_STAMP[prevStatus] ?? [prevStatus, ''];
+        stampEl.textContent = label;
+        stampEl.className = `stamp ${cls}`;
+      }
+      if (redirect && handleAuthError(err, redirect)) return;
+      showUndoToast('Gagal menandai tamat. Dikembalikan.');
+    });
+    showUndoToast(`"${t.title}" tamat. Selamat!`, {
+      onUndo: () => {
+        undone = true;
+        t.status = prevStatus;
+        if (stampEl) {
+          const [label, cls] = STATUS_STAMP[prevStatus] ?? [prevStatus, ''];
+          stampEl.textContent = label;
+          stampEl.className = `stamp ${cls}`;
+        }
+        updateTitle(t.id, { status: prevStatus, finished_on: prevFinished }).catch(() => {
+          showUndoToast('Gagal mengurungkan.');
+        });
       },
     });
-    btn.addEventListener('click', () => {
-      const prev = t.current_episode ?? null;
-      const next = stepValue(prev, 1);
-      t.current_episode = next;
-      if (progressEl) progressEl.textContent = formatProgress(t);
-      saver.schedule(next, prev);
-      showUndoToast(`Episode ${next} ditandai`, {
-        onUndo: () => {
-          const wasPending = saver.cancelPending();
-          t.current_episode = prev;
-          if (progressEl) progressEl.textContent = formatProgress(t);
-          if (!wasPending) {
-            updateTitle(t.id, { current_episode: prev }).catch(() => {
-              t.current_episode = next;
-              if (progressEl) progressEl.textContent = formatProgress(t);
-              showUndoToast('Gagal mengurungkan.');
-            });
-          }
-        },
-      });
+  }
+  main.querySelectorAll('[data-card]').forEach((card) => {
+    const t = byId.get(card.dataset.card);
+    if (!t) return;
+    attachSwipe(card, {
+      onPlus: () => { if (t.type === 'series') plusEpisode(t); },
+      onDone: () => markDone(t, card),
     });
   });
+
+  // Rel rekomendasi "Karena kamu menamatkan X"; gagal = sembunyi diam-diam.
+  (async () => {
+    const source = pickRecommendationSource(titles);
+    if (!source) return;
+    const { results, error } = await runRecommendations(invoke, source.tmdb_id, source.type);
+    if (error || !results.length) return;
+    const section = main.querySelector('#dash-rekomendasi');
+    const rail = main.querySelector('#dash-rekomendasi-rail');
+    if (!section || !rail) return;
+    const owned = new Set(titles.map((t) => t.tmdb_id).filter((id) => Number.isInteger(id)));
+    const found = results.filter((r) => r.tmdb_id !== source.tmdb_id).slice(0, 12);
+    if (!found.length) return;
+    main.querySelector('#dash-rekomendasi-judul').textContent = recommendationHeading(source);
+    rail.innerHTML = `<div class="rail" role="list" aria-label="Rekomendasi">${found.map((r, i) => `
+      <article class="rail-card">
+        <span class="rail-card__poster"><img src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy"></span>
+        <div class="rail-card__body">
+          <span class="rail-card__title">${escapeHtml(r.title)}</span>
+          <span class="rail-card__meta">${r.type === 'series' ? 'Series' : 'Film'}${r.year != null ? ` · ${r.year}` : ''}</span>
+          ${owned.has(r.tmdb_id)
+            ? '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>'
+            : `<button class="btn rail-card__plus" type="button" data-arsip="${i}">+ Arsipkan</button>`}
+        </div>
+      </article>`).join('')}</div>`;
+    section.hidden = false;
+    attachPosterGlow(section);
+    rail.querySelectorAll('[data-arsip]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const r = found[Number(btn.dataset.arsip)];
+        btn.disabled = true;
+        const metadata = await fetchMetadata(invoke, r.tmdb_id, r.type);
+        if (!metadata) { btn.disabled = false; showUndoToast('Gagal mengambil data judul.'); return; }
+        const { error: addError } = await addTitle({ ...metadata, status: 'mau_ditonton' });
+        if (addError && addError !== 'duplicate') {
+          btn.disabled = false;
+          showUndoToast('Gagal mengarsipkan judul.');
+          return;
+        }
+        btn.outerHTML = '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';
+        showUndoToast(`"${r.title}" masuk arsip.`);
+      });
+    });
+  })().catch(() => {});
 }

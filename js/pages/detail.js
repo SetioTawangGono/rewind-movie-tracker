@@ -21,6 +21,10 @@ import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
 import { createDebouncedAutosave } from '../logic/polish.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
+import { celebrateDone } from '../ui/celebrate.js';
+import { playProjectorClick } from '../ui/sound.js';
+import { shareOrDownloadCard } from '../ui/share-card.js';
+import { posterTransitionName } from '../logic/polish2.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -151,12 +155,23 @@ export async function initDetail(main, redirect) {
   const id = new URLSearchParams(location.search).get('id');
 
   main.innerHTML = `<div role="status" aria-label="Memuat detail">
-    <div class="skeleton" style="min-height:300px;border-radius:var(--radius-lg)"></div>
-    <div class="skel-stack" style="margin-top:var(--s4)">
-      <div class="skeleton skel-line" style="width:42%"></div>
-      <div class="skeleton skel-line"></div>
-      <div class="skeleton skel-line skel-line--short"></div>
-    </div></div>`;
+    <div class="skeleton skel-detail-hero"><div class="skel-detail-inner">
+      <div class="skeleton skel-detail-poster"></div>
+      <div class="skel-stack">
+        <div class="skeleton skel-line" style="width:180px"></div>
+        <div class="skeleton skel-title"></div>
+        <div class="skeleton skel-line" style="width:70%"></div>
+        <div class="skeleton skel-line skel-line--short"></div>
+      </div>
+    </div></div>
+    <div class="detail ticket" aria-hidden="true"><div class="detail__side">
+      <div class="skeleton skel-line" style="width:120px;min-height:56px"></div>
+      <div class="skeleton skel-score-row"></div><div class="skeleton skel-score-row"></div>
+      <div class="skeleton skel-score-row"></div><div class="skeleton skel-score-row"></div>
+    </div><div class="skel-stack">
+      <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+      <div class="skeleton skel-row"></div><div class="skeleton skel-btn"></div>
+    </div></div></div>`;
 
   let t;
   try {
@@ -203,14 +218,19 @@ export async function initDetail(main, redirect) {
   main.innerHTML = `
     <div class="page-head">
       <div><p class="eyebrow">Detail arsip</p></div>
-      <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
+      <div class="share-row">
+        <button class="btn btn--ghost" id="focus-btn" type="button" aria-pressed="false">Fokus</button>
+        <button class="btn btn--ghost" id="share-btn" type="button">Bagikan kartu</button>
+        <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
+      </div>
     </div>
+    <button class="btn focus-exit" id="focus-exit" type="button">Keluar fokus</button>
     <section class="detail-hero" id="detail-hero">
       <div class="detail-hero__ambient" aria-hidden="true"><img src="${escapeHtml(posterSrc(t))}" alt=""></div>
       <div class="detail-hero__scrim" aria-hidden="true"></div>
       <div class="detail-hero__inner">
         <span class="detail-hero__poster">
-          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
+          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}" style="view-transition-name:${posterTransitionName(t.id)}">
           <span class="stamp ${stampCls}" id="status-stamp">${escapeHtml(stampLabel)}</span>
         </span>
         <div class="detail-hero__body">
@@ -307,6 +327,34 @@ export async function initDetail(main, redirect) {
   const episodeEl = main.querySelector('#episode');
   const toast = main.querySelector('#toast');
   attachPosterGlow(main);
+
+  // Mode fokus: backdrop + poster + judul + panel skor saja.
+  const focusBtn = main.querySelector('#focus-btn');
+  function setFocus(on) {
+    document.body.classList.toggle('focus-mode', on);
+    focusBtn?.setAttribute('aria-pressed', String(on));
+    if (on) window.scrollTo(0, 0);
+  }
+  focusBtn?.addEventListener('click', () => setFocus(!document.body.classList.contains('focus-mode')));
+  main.querySelector('#focus-exit')?.addEventListener('click', () => setFocus(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('focus-mode')) setFocus(false);
+  });
+
+  // Kartu arsip yang bisa dibagikan (PNG 1080x1350).
+  let latestScores = t.scores ?? null;
+  main.querySelector('#share-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const result = await shareOrDownloadCard({ ...t, rating, notes: notesEl.value }, latestScores);
+      showToast(result === 'shared' ? 'Kartu dibagikan' : 'Kartu diunduh', false);
+    } catch {
+      showToast('Gagal membuat kartu', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // Sinopsis lipat 3 baris.
   const overviewToggle = main.querySelector('#overview-toggle');
@@ -426,6 +474,10 @@ export async function initDetail(main, redirect) {
       const prev = currentStatus;
       currentStatus = next;
       syncStatusUi(true);
+      if (next === 'selesai' && prev !== 'selesai') {
+        celebrateDone(main.querySelector('#status-stamp'));
+        playProjectorClick();
+      }
       try {
         const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
         t = await updateTitle(t.id, patch);
@@ -488,6 +540,7 @@ export async function initDetail(main, redirect) {
     });
   });
   main.querySelector('#plus-episode')?.addEventListener('click', () => {
+    playProjectorClick();
     applyProgress(
       { current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, 1) },
       { toastUndo: true },
@@ -517,6 +570,7 @@ export async function initDetail(main, redirect) {
       Object.assign(patch, applyStatusChange(t, nextStatus, new Date().toISOString().slice(0, 10)));
     }
 
+    const prevSavedStatus = t.status;
     saveBtn.disabled = true;
     const saveLabel = saveBtn.innerHTML;
     saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
@@ -534,6 +588,10 @@ export async function initDetail(main, redirect) {
         stampEl.className = `stamp ${cls}`;
       }
       showToast('Tersimpan', false);
+      if (t.status === 'selesai' && prevSavedStatus !== 'selesai') {
+        celebrateDone(main.querySelector('#status-stamp'));
+        playProjectorClick();
+      }
     } catch (err) {
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal menyimpan', true);
@@ -577,6 +635,7 @@ export async function initDetail(main, redirect) {
   const scoresPromise = (async () => {
     try {
       if (hasAnyScore(t.scores) && !isScoresStale(t, new Date())) {
+        latestScores = t.scores;
         renderScores(scoresEl, t.scores);
         return;
       }
@@ -591,6 +650,7 @@ export async function initDetail(main, redirect) {
         new Date(),
         (titleId, patch) => updateTitle(titleId, patch)
       );
+      latestScores = scores;
       renderScores(scoresEl, scores);
     } catch {
       scoresEl.hidden = true;

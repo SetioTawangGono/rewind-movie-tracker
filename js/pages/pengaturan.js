@@ -1,6 +1,7 @@
 import { listTitles } from '../titles.js';
 import { summarize } from '../logic/stats.js';
 import { formatAverageRating } from '../logic/saran.js';
+import { isSoundOn, setSoundOn, playProjectorClick } from '../ui/sound.js';
 
 const COUNTRIES = [
   ['ID', 'Indonesia'],
@@ -43,6 +44,13 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, list
           </select>
           <span class="muted">Dipakai untuk menampilkan tempat nonton.</span>
         </div>
+        <div class="field">
+          <label class="sound-toggle">
+            <input type="checkbox" id="sound-toggle">
+            <span>Suara ketuk proyektor saat +1 episode dan tandai tamat</span>
+          </label>
+          <span class="muted">Sangat pelan, bawaan mati. Pilihan tersimpan di perangkat ini.</span>
+        </div>
         <p class="form-error" id="settings-error" role="alert" hidden></p>
         <div><button class="btn" id="settings-save" type="submit">Simpan</button></div>
       </form>
@@ -76,6 +84,14 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, list
   const errorEl = main.querySelector('#settings-error');
   const saveBtn = main.querySelector('#settings-save');
   const namaHead = main.querySelector('#pengaturan-nama');
+  const soundToggle = main.querySelector('#sound-toggle');
+  if (soundToggle) {
+    soundToggle.checked = isSoundOn();
+    soundToggle.addEventListener('change', () => {
+      setSoundOn(soundToggle.checked);
+      if (soundToggle.checked) playProjectorClick();
+    });
+  }
 
   getProfile()
     .then((p) => {
