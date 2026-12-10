@@ -89,7 +89,9 @@ export function mapDetails(raw, type) {
 }
 
 /**
- * Ekstra halaman detail dari append_to_response=credits,videos.
+ * Ekstra halaman detail dari append_to_response=credits,videos bahasa en-US.
+ * Credits/videos sengaja en-US: language=id-ID membuat nama cast/sutradara
+ * non-Latin (mis. Hangul untuk film Korea) dan trailer resmi sering kosong.
  * Terpisah dari Metadata supaya insert koleksi tidak membawa kolom asing.
  * @param {any} raw
  * @param {TitleType} type
@@ -98,6 +100,7 @@ export function mapDetails(raw, type) {
  *            runtime_minutes: number|null}}
  */
 export function mapExtras(raw, type) {
+  raw = raw && typeof raw === 'object' ? raw : {};
   const cast = (raw.credits?.cast ?? []).slice(0, 10).map((person) => ({
     name: person.name ?? '',
     character: person.character || null,
@@ -132,24 +135,62 @@ function badRequest() {
 }
 
 /**
+ * Satu panggilan TMDB dengan pemetaan galat seragam.
+ * @returns {Promise<{status: number, data?: any, json?: object}>}
+ */
+async function fetchTmdbJson(url, fetchFn, token) {
+  let res;
+  try {
+    res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    return { status: 502, json: { error: 'upstream' } };
+  }
+  if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
+  if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
+  try {
+    return { status: 200, data: await res.json() };
+  } catch {
+    return { status: 502, json: { error: 'upstream' } };
+  }
+}
+
+/**
+ * Details dua request paralel: metadata id-ID (judul/sinopsis/genre Indonesia)
+ * dan extras en-US append credits,videos (nama Latin + trailer resmi).
+ * Kegagalan extras tidak menggagalkan metadata: extras kosong, runtime
+ * tetap diambil dari metadata id-ID.
+ */
+async function handleDetails(body, fetchFn, token) {
+  const tmdbId = Number(body.tmdb_id);
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0) return badRequest();
+  if (body.type !== 'film' && body.type !== 'series') return badRequest();
+  const kind = body.type === 'film' ? 'movie' : 'tv';
+  const [meta, extra] = await Promise.all([
+    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=id-ID`, fetchFn, token),
+    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=en-US&append_to_response=credits,videos`, fetchFn, token),
+  ]);
+  if (meta.status !== 200) return { status: meta.status, json: meta.json };
+  const extras = extra.status === 200
+    ? mapExtras(extra.data, body.type)
+    : { cast: [], director: null, trailer_key: null, runtime_minutes: null };
+  extras.runtime_minutes ??= mapExtras(meta.data, body.type).runtime_minutes;
+  return { status: 200, json: { metadata: mapDetails(meta.data, body.type), extras } };
+}
+
+/**
  * @param {any} body
  * @param {typeof fetch} fetchFn
  * @param {string|undefined} token
  * @returns {Promise<{status: number, json: object}>}
  */
 export async function handleTmdbRequest(body, fetchFn, token) {
-  let url;
+  if (body?.mode === 'details') return handleDetails(body, fetchFn, token);
 
+  let url;
   if (body?.mode === 'search') {
     const query = typeof body.query === 'string' ? body.query.trim() : '';
     if (!query) return badRequest();
     url = `${API_BASE}/search/multi?query=${encodeURIComponent(query)}&language=id-ID`;
-  } else if (body?.mode === 'details') {
-    const tmdbId = Number(body.tmdb_id);
-    if (!Number.isInteger(tmdbId) || tmdbId <= 0) return badRequest();
-    if (body.type !== 'film' && body.type !== 'series') return badRequest();
-    const kind = body.type === 'film' ? 'movie' : 'tv';
-    url = `${API_BASE}/${kind}/${tmdbId}?language=id-ID&append_to_response=credits,videos`;
   } else if (body?.mode === 'now_playing') {
     url = `${API_BASE}/movie/now_playing?language=id-ID&region=ID`;
   } else if (body?.mode === 'trending') {
@@ -164,21 +205,8 @@ export async function handleTmdbRequest(body, fetchFn, token) {
     return badRequest();
   }
 
-  let res;
-  try {
-    res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-  } catch {
-    return { status: 502, json: { error: 'upstream' } };
-  }
-  if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
-  if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
-
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    return { status: 502, json: { error: 'upstream' } };
-  }
+  const { status, data, json } = await fetchTmdbJson(url, fetchFn, token);
+  if (status !== 200) return { status, json };
   if (body.mode === 'search') {
     return { status: 200, json: { results: mapSearchResults(data) } };
   }
@@ -188,8 +216,5 @@ export async function handleTmdbRequest(body, fetchFn, token) {
   if (body.mode === 'trending') {
     return { status: 200, json: { results: mapSearchResults(data).slice(0, 12) } };
   }
-  if (body.mode === 'recommendations') {
-    return { status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } };
-  }
-  return { status: 200, json: { metadata: mapDetails(data, body.type), extras: mapExtras(data, body.type) } };
+  return { status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } };
 }

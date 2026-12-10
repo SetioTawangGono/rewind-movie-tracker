@@ -98,14 +98,16 @@ test('handleTmdbRequest details memanggil endpoint tv dan mengembalikan metadata
   const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1396, type: 'series' }, fn, 'SECRET');
   assert.equal(res.status, 200);
   assert.equal(res.json.metadata.total_seasons, 5);
-  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/tv/1396?language=id-ID&append_to_response=credits,videos');
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/tv/1396?language=id-ID');
+  assert.equal(fn.calls[1].url, 'https://api.themoviedb.org/3/tv/1396?language=en-US&append_to_response=credits,videos');
 });
 
 test('handleTmdbRequest details film memakai endpoint movie', async () => {
   const fn = fakeFetch(200, { id: 27205, title: 'Inception', release_date: '2010-07-16' });
   const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 27205, type: 'film' }, fn, 'SECRET');
   assert.equal(res.status, 200);
-  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/27205?language=id-ID&append_to_response=credits,videos');
+  assert.equal(fn.calls[0].url, 'https://api.themoviedb.org/3/movie/27205?language=id-ID');
+  assert.equal(fn.calls[1].url, 'https://api.themoviedb.org/3/movie/27205?language=en-US&append_to_response=credits,videos');
   assert.equal(res.json.metadata.total_seasons, null);
 });
 
@@ -277,7 +279,8 @@ test('details meminta credits+videos dan extras cast/sutradara/trailer resmi', a
 
   const fn = fakeFetch(200, { id: 1, title: 'X', ...raw });
   const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
-  assert.match(fn.calls[0].url, /append_to_response=credits,videos/);
+  assert.equal(fn.calls.length, 2);
+  assert.match(fn.calls[1].url, /language=en-US&append_to_response=credits,videos/);
   assert.equal(res.json.extras.trailer_key, 'official1');
   assert.equal(res.json.metadata.cast, undefined);
 });
@@ -288,4 +291,61 @@ test('mapExtras series: kreator, durasi episode, kosong aman', async () => {
   assert.equal(extras.director, 'Kreator');
   assert.equal(extras.runtime_minutes, 47);
   assert.deepEqual(mapExtras({}, 'film'), { cast: [], director: null, trailer_key: null, runtime_minutes: null });
+});
+
+test('details: metadata id-ID, extras en-US nama Latin dan trailer resmi', async () => {
+  const idData = {
+    id: 496243, title: 'Parasite', release_date: '2019-05-30', runtime: 132,
+    overview: 'Sinopsis Indonesia', genres: [{ id: 18, name: 'Drama' }],
+    credits: { cast: [{ name: '송강호' }], crew: [{ name: '봉준호', job: 'Director' }] },
+    videos: { results: [] },
+  };
+  const enData = {
+    id: 496243, title: 'Parasite', runtime: 132,
+    credits: {
+      cast: [{ name: 'Song Kang-ho', character: 'Ki-taek', profile_path: '/s.jpg' }],
+      crew: [{ name: 'Bong Joon Ho', job: 'Director' }],
+    },
+    videos: { results: [{ site: 'YouTube', type: 'Trailer', official: true, key: 'official1' }] },
+  };
+  const calls = [];
+  const fn = async (url) => {
+    calls.push(url);
+    return { status: 200, json: async () => (url.includes('language=en-US') ? enData : idData) };
+  };
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 496243, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(res.json.metadata.overview, 'Sinopsis Indonesia');
+  assert.equal(res.json.extras.director, 'Bong Joon Ho');
+  assert.equal(res.json.extras.cast[0].name, 'Song Kang-ho');
+  assert.equal(res.json.extras.trailer_key, 'official1');
+  assert.equal(res.json.extras.runtime_minutes, 132);
+});
+
+test('details: extras en-US gagal tidak menggagalkan metadata', async () => {
+  const idData = { id: 496243, title: 'Parasite', release_date: '2019-05-30', runtime: 132, genres: [] };
+  for (const failExtras of [
+    async () => ({ status: 500, json: async () => ({}) }),
+    async () => ({ status: 429, json: async () => ({}) }),
+    async () => { throw new Error('jaringan'); },
+    async () => ({ status: 200, json: async () => { throw new Error('bukan json'); } }),
+  ]) {
+    const fn = async (url) => (url.includes('language=en-US')
+      ? failExtras()
+      : { status: 200, json: async () => idData });
+    const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 496243, type: 'film' }, fn, 'SECRET');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.metadata.title, 'Parasite');
+    assert.deepEqual(res.json.extras, { cast: [], director: null, trailer_key: null, runtime_minutes: 132 });
+  }
+});
+
+test('details: metadata id-ID gagal tetap galat walau extras berhasil', async () => {
+  const fn = async (url) => (url.includes('language=en-US')
+    ? { status: 200, json: async () => ({ id: 1 }) }
+    : { status: 500, json: async () => ({}) });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.status, 502);
+  assert.deepEqual(res.json, { error: 'upstream' });
 });
