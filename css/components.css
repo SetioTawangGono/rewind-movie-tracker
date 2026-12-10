@@ -1519,3 +1519,68 @@ body.focus-mode .detail-hero__actions { visibility: hidden; }
   .detail-hero__actions .btn { padding: 11px 16px; font-size: 14px; }
   .stars .muted { margin-left: 0; }
 }
+
+/* ============================================================
+   Detail mobile rapi (<=760px): poster kecil berdampingan judul
+   di atas backdrop, skor grid 2 kolom rata, aksi utama lebar
+   penuh + dua tombol sebaris. Desktop tidak berubah.
+   ============================================================ */
+@media (max-width: 760px) {
+  .detail-hero { overflow: hidden; min-height: 0; margin-bottom: var(--s4); }
+  .detail-hero__scrim {
+    background: linear-gradient(to top, rgba(10,10,12,0.98) 4%, rgba(10,10,12,0.9) 46%, rgba(10,10,12,0.58) 78%, rgba(10,10,12,0.42));
+  }
+  .detail-hero__inner {
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-areas:
+      'poster eyebrow'
+      'poster title'
+      'poster meta'
+      'scores scores'
+      'progress progress'
+      'actions actions';
+    grid-template-rows: auto auto 1fr auto auto auto;
+    column-gap: var(--s3); row-gap: var(--s2);
+    align-items: start;
+    padding: var(--s5) var(--s4) var(--s4);
+  }
+  .detail-hero__body { display: contents; }
+  .detail-hero__poster { grid-area: poster; transform: none; align-self: start; }
+  .detail-hero__poster .stamp {
+    top: 6px; right: 6px; font-size: 9px; padding: 2px 6px;
+    background: rgba(10,10,12,0.55);
+  }
+  .detail-hero__body > .eyebrow { grid-area: eyebrow; margin: var(--s1) 0 0; font-size: 11px; }
+  .detail-hero__body h1 {
+    grid-area: title; margin: 0;
+    font-size: clamp(26px, 7.6vw, 32px); line-height: 1.05;
+    overflow-wrap: break-word;
+  }
+  .detail-hero__meta {
+    grid-area: meta; margin: 0;
+    font-size: 11px; letter-spacing: 0.01em; line-height: 1.55;
+  }
+  .hero-scores {
+    grid-area: scores;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px var(--s4);
+    padding: var(--s3) 0; margin: var(--s2) 0 0;
+  }
+  .hero-score { min-width: 0; }
+  .hero-score small { font-size: 9.5px; letter-spacing: 0.12em; white-space: nowrap; }
+  .hero-score b { font-size: 24px; }
+  .detail-hero__progress { grid-area: progress; margin: 0; min-height: 0; }
+  .detail-hero__progress:empty { display: none; }
+  .detail-hero__actions {
+    grid-area: actions;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2); margin-top: var(--s2);
+  }
+  .detail-hero__actions .btn {
+    padding: 13px 12px; font-size: 14px; white-space: nowrap; width: 100%;
+  }
+  .detail-hero__actions .btn:first-child { grid-column: 1 / -1; }
+  .detail-layout { margin-top: var(--s5); }
+  body.focus-mode .detail-bottom { margin-top: var(--s5); }
+  .skel-detail-inner { grid-template-columns: 104px 1fr; }
+}
