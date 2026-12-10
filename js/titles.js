@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { sanitizeTitlePayload } from './logic/title-payload.js';
 
 /** @returns {Promise<import('./types.js').Title[]>} */
 export async function listTitles() {
@@ -22,7 +23,13 @@ export async function getTitle(id) {
 
 /** @returns {Promise<{title: import('./types.js').Title|null, error: null|'duplicate'|'unknown'}>} */
 export async function addTitle(m) {
-  const { data, error } = await supabase.from('titles').insert(m).select().single();
+  // Metadata TMDB membawa backdrop_url dkk yang tidak punya kolom di
+  // titles; saring ke whitelist supaya insert tidak ditolak PostgREST.
+  const { data, error } = await supabase
+    .from('titles')
+    .insert(sanitizeTitlePayload(m))
+    .select()
+    .single();
   if (error) return { title: null, error: error.code === '23505' ? 'duplicate' : 'unknown' };
   return { title: data, error: null };
 }
