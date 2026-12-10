@@ -2,11 +2,31 @@ import { getTitle, updateTitle, deleteTitle } from '../titles.js';
 import { getProfile } from '../profile.js';
 import { supabase } from '../supabase.js';
 import { ensureAvailability } from '../availability.js';
+import { ensureScores } from '../scores.js';
+import { fetchDetails } from '../search.js';
+import { starClickValue, starState, ratingStarLabel } from '../logic/detail.js';
+import { enhanceRail } from '../rail.js';
+import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
+import { formatProgress } from '../logic/progress.js';
+import { showUndoToast } from '../ui/toast.js';
+import {
+  hasAnyScore,
+  isScoresStale,
+  formatDecimalID,
+  formatVotesID,
+  formatRuntimeID,
+} from '../logic/scores.js';
 import { applyStatusChange } from '../logic/status.js';
 import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
+import { createDebouncedAutosave } from '../logic/polish.js';
+import { attachPosterGlow } from '../ui/poster-glow.js';
+import { celebrateDone } from '../ui/celebrate.js';
+import { playProjectorClick } from '../ui/sound.js';
+import { shareOrDownloadCard } from '../ui/share-card.js';
+import { posterTransitionName } from '../logic/polish2.js';
 
 const STATUS_OPTIONS = [
   ['mau_ditonton', 'Mau ditonton'],
@@ -16,16 +36,14 @@ const STATUS_OPTIONS = [
 ];
 
 const TYPE_LABEL = { film: 'Film', series: 'Series' };
+const STATUS_STAMP = {
+  mau_ditonton: ['MAU', 'stamp--plan'],
+  sedang_ditonton: ['JALAN', ''],
+  selesai: ['TAMAT', 'stamp--done'],
+  dihentikan: ['STOP', 'stamp--dropped'],
+};
 const KIND_LABEL = { subscription: 'Langganan', rent: 'Sewa', buy: 'Beli', free: 'Gratis' };
-const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-function options(values, selected) {
-  return values
-    .map(([value, label]) =>
-      `<option value="${value}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
-    )
-    .join('');
-}
+const STARS = [1, 2, 3, 4, 5];
 
 function countryName(code) {
   try {
@@ -59,6 +77,90 @@ function renderAvailability(el, availability, country, updatedAt) {
   el.innerHTML = heading + body + updated;
 }
 
+function scoreRow(source, detail, valueHtml, url) {
+  const label = url
+    ? `<a class="scores__src" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)} ↗</a>`
+    : `<span class="scores__src">${escapeHtml(source)}</span>`;
+  const det = detail ? `<p class="scores__det">${escapeHtml(detail)}</p>` : '';
+  return `<div class="scores__row"><div>${label}${det}</div><p class="scores__value">${valueHtml}</p></div>`;
+}
+
+/**
+ * Panel Skor Lengkap: baris sumber yang kosong hilang satu-satu,
+ * semua kosong berarti panel sembunyi diam-diam.
+ * @param {HTMLElement} el
+ * @param {import('../types.js').Scores|null} scores
+ */
+function renderScores(el, scores) {
+  if (!hasAnyScore(scores)) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+
+  const rows = [];
+  const { imdb, rottenTomatoes: rt, metacritic: mc, letterboxd: lb } = scores;
+
+  if (imdb) {
+    const parts = [];
+    if (imdb.votes != null) parts.push(`${formatVotesID(imdb.votes)} vote`);
+    if (imdb.runtimeMinutes != null) parts.push(formatRuntimeID(imdb.runtimeMinutes));
+    rows.push(
+      scoreRow('IMDb', parts.filter(Boolean).join(' · '), `${formatDecimalID(imdb.rating)}<small>/10</small>`, imdb.url),
+    );
+  }
+
+  if (rt) {
+    const parts = [];
+    if (rt.tomatometer != null && rt.audienceScore != null) {
+      parts.push(`Audience Score ${formatDecimalID(rt.audienceScore, 0)}%`);
+    }
+    if (rt.criticReviewCount != null) parts.push(`${formatVotesID(rt.criticReviewCount)} ulasan kritikus`);
+    const value = rt.tomatometer ?? rt.audienceScore;
+    const detail = rt.tomatometer == null ? ['Audience Score', ...parts].join(' · ') : parts.join(' · ');
+    rows.push(scoreRow('Rotten Tomatoes', detail, `${formatDecimalID(value, 0)}<small>%</small>`, rt.url));
+  }
+
+  if (mc) {
+    const parts = [];
+    if (mc.metascore != null && mc.userScore != null) {
+      parts.push(`Skor pengguna ${formatDecimalID(mc.userScore)}/10`);
+    }
+    if (mc.sentiment) parts.push(mc.sentiment);
+    if (mc.metascore != null) {
+      rows.push(scoreRow('Metacritic', parts.join(' · '), `${formatDecimalID(mc.metascore, 0)}<small>/100</small>`, mc.url));
+    } else if (mc.userScore != null) {
+      rows.push(scoreRow('Metacritic', ['Skor pengguna', ...parts].join(' · '), `${formatDecimalID(mc.userScore)}<small>/10</small>`, mc.url));
+    }
+  }
+
+  if (lb) {
+    const detail = lb.ratingCount != null ? `${formatVotesID(lb.ratingCount)} penilaian komunitas` : 'Rating komunitas film';
+    rows.push(scoreRow('Letterboxd', detail, `${formatDecimalID(lb.rating)}<small>/5</small>`, lb.url));
+  }
+
+  const quote = rt?.consensus
+    ? `<blockquote class="scores__quote"><p>“${escapeHtml(rt.consensus)}”</p><cite>— Konsensus kritikus, Rotten Tomatoes</cite></blockquote>`
+    : '';
+
+  el.hidden = false;
+  el.innerHTML = `<p class="eyebrow">Penilaian dunia luar</p><h2>Skor lengkap</h2>${rows.join('')}${quote}`;
+}
+
+/** Baris skor ringkas di hero: rating kamu + dunia luar, yang kosong hilang. */
+function heroScoresHtml(scores, rating) {
+  const items = [];
+  items.push(`<span class="hero-score hero-score--mine"><small>Rating kamu</small><b id="hero-rating-value">${rating == null ? '–' : rating}<i>/10</i></b></span>`);
+  if (scores?.imdb) items.push(`<span class="hero-score"><small>IMDb</small><b>${formatDecimalID(scores.imdb.rating)}<i>/10</i></b></span>`);
+  const rt = scores?.rottenTomatoes;
+  if (rt && (rt.tomatometer ?? rt.audienceScore) != null) {
+    items.push(`<span class="hero-score"><small>Rotten Tomatoes</small><b>${formatDecimalID(rt.tomatometer ?? rt.audienceScore, 0)}<i>%</i></b></span>`);
+  }
+  if (scores?.metacritic?.metascore != null) items.push(`<span class="hero-score"><small>Metacritic</small><b>${formatDecimalID(scores.metacritic.metascore, 0)}<i>/100</i></b></span>`);
+  if (scores?.letterboxd) items.push(`<span class="hero-score"><small>Letterboxd</small><b>${formatDecimalID(scores.letterboxd.rating)}<i>/5</i></b></span>`);
+  return items.join('');
+}
+
 /**
  * Isi halaman Detail untuk judul dari `?id=`.
  * @param {HTMLElement} main
@@ -67,7 +169,24 @@ function renderAvailability(el, availability, country, updatedAt) {
 export async function initDetail(main, redirect) {
   const id = new URLSearchParams(location.search).get('id');
 
-  main.innerHTML = '<div class="loading" role="status"><span class="spinner"></span>Memuat detail…</div>';
+  main.innerHTML = `<div role="status" aria-label="Memuat detail">
+    <div class="skeleton skel-detail-hero"><div class="skel-detail-inner">
+      <div class="skeleton skel-detail-poster"></div>
+      <div class="skel-stack">
+        <div class="skeleton skel-line" style="width:180px"></div>
+        <div class="skeleton skel-title"></div>
+        <div class="skeleton skel-line" style="width:70%"></div>
+        <div class="skeleton skel-line skel-line--short"></div>
+      </div>
+    </div></div>
+    <div class="detail-layout" aria-hidden="true"><div class="skel-stack">
+      <div class="skeleton skel-line" style="width:120px"></div>
+      <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+      <div class="skeleton skel-score-row"></div>
+    </div><div class="skel-stack">
+      <div class="skeleton skel-row"></div><div class="skeleton skel-row"></div>
+      <div class="skeleton skel-row"></div><div class="skeleton skel-btn"></div>
+    </div></div></div>`;
 
   let t;
   try {
@@ -99,102 +218,246 @@ export async function initDetail(main, redirect) {
   }
 
   const name = escapeHtml(t.title);
-  const year = t.year == null ? '' : `<span>${t.year}</span>`;
-  const type = `<span class="chip chip--accent">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}</span>`;
-  const genres = (t.genres ?? []).map((g) => `<span class="chip">${escapeHtml(genreLabel(g))}</span>`).join('');
+  const metaParts = [
+    t.year,
+    TYPE_LABEL[t.type] ?? t.type,
+    t.type === 'series' && t.total_seasons != null ? `${t.total_seasons} season` : null,
+    (t.genres ?? []).map((g) => genreLabel(g)).join(', ') || null,
+  ].filter((part) => part != null && part !== '');
+  const overviewLong = (t.overview ?? '').length > 280;
   const overview = t.overview
-    ? `<p>${escapeHtml(t.overview)}</p>`
+    ? `<div class="overview-fold${overviewLong ? '' : ' is-open'}" id="overview-fold">
+        <p class="overview-fold__text">${escapeHtml(t.overview)}</p>
+        ${overviewLong ? '<button class="overview-fold__toggle" id="overview-toggle" type="button" aria-expanded="false">Baca selengkapnya</button>' : ''}
+      </div>`
     : '<p class="muted">Tanpa sinopsis</p>';
 
+  const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? [t.status, ''];
   main.innerHTML = `
-    <div class="page-head">
+    <div class="page-head detail-head">
+      <p class="eyebrow">Detail arsip</p>
       <a class="btn btn--ghost" href="koleksi.html">← Koleksi</a>
     </div>
-    <div class="detail">
-      <div class="detail__side">
-        <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}">
-        <div class="detail__rating-big">
-          <span class="detail__rating-big-value" id="rating-big-value">${t.rating == null ? '–' : t.rating}</span>
-          <span class="detail__rating-big-label">dari 10 · rating kamu</span>
+    <button class="btn focus-exit" id="focus-exit" type="button">Keluar fokus</button>
+    <section class="detail-hero" id="detail-hero">
+      <div class="detail-hero__ambient" aria-hidden="true"><img src="${escapeHtml(posterSrc(t))}" alt=""></div>
+      <div class="detail-hero__scrim" aria-hidden="true"></div>
+      <div class="detail-hero__inner">
+        <span class="detail-hero__poster">
+          <img class="detail__poster" src="${escapeHtml(posterSrc(t))}" alt="${name}" style="view-transition-name:${posterTransitionName(t.id)}">
+          <span class="stamp ${stampCls}" id="status-stamp">${escapeHtml(stampLabel)}</span>
+        </span>
+        <div class="detail-hero__body">
+          <p class="eyebrow">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</p>
+          <h1>${name}</h1>
+          <p class="detail-hero__meta">${metaParts.map((part) => escapeHtml(String(part))).join(' · ')}<span id="meta-runtime"></span></p>
+          <div class="hero-scores" id="hero-scores">${heroScoresHtml(t.scores ?? null, t.rating)}</div>
+          <p class="detail-hero__progress" id="hero-progress">${t.type === 'series' ? escapeHtml(formatProgress(t)) : ''}</p>
+          <div class="detail-hero__actions">
+            ${t.type === 'series'
+              ? '<button class="btn js-plus-episode" type="button">+1 episode</button>'
+              : `<button class="btn" id="hero-done" type="button" ${t.status === 'selesai' ? 'disabled' : ''}>${t.status === 'selesai' ? 'Sudah tamat' : 'Tandai selesai'}</button>`}
+            <button class="btn btn--ghost" id="share-btn" type="button">Bagikan kartu</button>
+            <button class="btn btn--ghost" id="focus-btn" type="button" aria-pressed="false">Fokus</button>
+          </div>
         </div>
-        <section id="availability" class="detail__avail"></section>
       </div>
-      <div class="stack">
-        <h1>${name}</h1>
-        <div class="detail__meta">${year}${type}${genres}</div>
-        ${overview}
+    </section>
 
-        <div class="field">
-          <label for="status">Status</label>
-          <select class="select" id="status">${options(STATUS_OPTIONS, t.status)}</select>
-        </div>
+    <div class="detail-layout">
+      <div class="detail-main stack stack--lg">
+        <section class="detail-block">
+          <p class="eyebrow">Sinopsis</p>
+          ${overview}
+        </section>
+        <section class="detail-block" id="cast-block" hidden>
+          <p class="eyebrow">Sutradara &amp; pemeran</p>
+          <p class="detail-director" id="director-line" hidden></p>
+          <div class="cast-rail" id="cast-rail" role="list" aria-label="Pemeran"></div>
+        </section>
+        <section class="detail-block" id="trailer-block" hidden>
+          <p class="eyebrow">Trailer resmi</p>
+          <div class="trailer" id="trailer"></div>
+        </section>
+      </div>
 
+      <aside class="arsip-panel" aria-label="Arsipku">
+        <p class="eyebrow">Arsipku</p>
         <div class="field">
-          <span>Rating</span>
-          <div class="rating-pills" role="group" aria-label="Rating">
-            ${RATINGS.map(
-              (n) =>
-                `<button class="rating-pill" type="button" data-rating="${n}" aria-pressed="${
-                  t.rating === n
-                }">${n}</button>`
+          <span>Status</span>
+          <div class="filter-chips" id="status-chips" role="group" aria-label="Status">
+            ${STATUS_OPTIONS.map(([value, label]) =>
+              `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="${t.status === value}">${escapeHtml(label)}</button>`
             ).join('')}
-            <button class="btn btn--ghost btn--pill" type="button" id="no-rating" aria-pressed="${
-              t.rating == null
-            }">Tanpa rating</button>
           </div>
         </div>
 
         <div class="field">
-          <label for="notes">Catatan</label>
-          <textarea class="textarea" id="notes">${escapeHtml(t.notes ?? '')}</textarea>
+          <span>Rating kamu</span>
+          <div class="stars" role="group" aria-label="Rating bintang, klik separuh bintang untuk setengah">
+            ${STARS.map((n) =>
+              `<button class="star" type="button" data-star="${n}" data-state="${starState(t.rating, n)}" aria-pressed="${starState(t.rating, n) !== 'empty'}" aria-label="${n} bintang, separuh kiri setengah">★</button>`
+            ).join('')}
+            <span class="muted" id="star-label">${escapeHtml(ratingStarLabel(t.rating) ?? 'Belum dinilai')}</span>
+            <button class="stars__clear" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
+          </div>
         </div>
 
         ${
           t.type === 'series'
-            ? `<div class="row detail__progress">
-                <div class="field">
-                  <label for="season">Season</label>
-                  <input class="input" id="season" type="number" min="0" value="${t.current_season ?? ''}">
+            ? `<div class="stack">
+                <div class="row detail__progress">
+                  <div class="field">
+                    <label for="season">Season</label>
+                    <div class="stepper">
+                      <button type="button" data-step="season:-1" aria-label="Kurangi season">−</button>
+                      <input class="input" id="season" type="number" min="0" inputmode="numeric" value="${t.current_season ?? ''}">
+                      <button type="button" data-step="season:1" aria-label="Tambah season">+</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="episode">Episode</label>
+                    <div class="stepper">
+                      <button type="button" data-step="episode:-1" aria-label="Kurangi episode">−</button>
+                      <input class="input" id="episode" type="number" min="0" inputmode="numeric" value="${t.current_episode ?? ''}">
+                      <button type="button" data-step="episode:1" aria-label="Tambah episode">+</button>
+                    </div>
+                  </div>
+                  ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
                 </div>
-                <div class="field">
-                  <label for="episode">Episode</label>
-                  <input class="input" id="episode" type="number" min="0" value="${t.current_episode ?? ''}">
-                </div>
-                ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
+                <button class="btn detail__plus js-plus-episode" type="button">+1 episode</button>
               </div>`
             : ''
         }
 
-        <div class="row">
+        <div class="field">
+          <label for="notes">Catatan</label>
+          <textarea class="textarea" id="notes" placeholder="Tulis kesanmu, tersimpan otomatis…">${escapeHtml(t.notes ?? '')}</textarea>
+          <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="arsip-panel__foot">
           <button class="btn" id="save" type="button">Simpan</button>
           <button class="btn btn--danger" id="delete" type="button">Hapus</button>
           <span class="toast" id="toast" role="status" aria-live="polite" hidden></span>
         </div>
-      </div>
+      </aside>
+    </div>
+
+    <div class="detail-bottom">
+      <section id="scores" class="scores detail-card" hidden></section>
+      <section id="availability" class="detail__avail detail-card"></section>
     </div>
   `;
 
-  const statusEl = main.querySelector('#status');
+  let currentStatus = t.status;
   const notesEl = main.querySelector('#notes');
   const seasonEl = main.querySelector('#season');
   const episodeEl = main.querySelector('#episode');
   const toast = main.querySelector('#toast');
+  attachPosterGlow(main);
+
+  // Mode fokus: backdrop + poster + judul + panel skor saja.
+  const focusBtn = main.querySelector('#focus-btn');
+  function setFocus(on) {
+    document.body.classList.toggle('focus-mode', on);
+    focusBtn?.setAttribute('aria-pressed', String(on));
+    if (on) window.scrollTo(0, 0);
+  }
+  focusBtn?.addEventListener('click', () => setFocus(!document.body.classList.contains('focus-mode')));
+  main.querySelector('#focus-exit')?.addEventListener('click', () => setFocus(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('focus-mode')) setFocus(false);
+  });
+
+  // Kartu arsip yang bisa dibagikan (PNG 1080x1350).
+  let latestScores = t.scores ?? null;
+  main.querySelector('#share-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const result = await shareOrDownloadCard({ ...t, rating, notes: notesEl.value }, latestScores);
+      showToast(result === 'shared' ? 'Kartu dibagikan' : 'Kartu diunduh', false);
+    } catch {
+      showToast('Gagal membuat kartu', true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Sinopsis lipat 3 baris.
+  const overviewToggle = main.querySelector('#overview-toggle');
+  overviewToggle?.addEventListener('click', () => {
+    const fold = main.querySelector('#overview-fold');
+    const open = fold.classList.toggle('is-open');
+    overviewToggle.textContent = open ? 'Tutup' : 'Baca selengkapnya';
+    overviewToggle.setAttribute('aria-expanded', String(open));
+  });
+
+  // Catatan auto-save: debounce 800ms, indikator status, rollback bila gagal.
+  const notesStatus = main.querySelector('#notes-status');
+  let savedNotes = t.notes ?? '';
+  const notesAutosave = createDebouncedAutosave({
+    delay: 800,
+    save: async (value) => {
+      notesStatus.className = 'notes-status';
+      notesStatus.textContent = 'Menyimpan…';
+      try {
+        t = await updateTitle(t.id, { notes: value.trim() || null });
+        savedNotes = value;
+        notesStatus.textContent = 'Tersimpan otomatis';
+      } catch (err) {
+        notesEl.value = savedNotes;
+        notesStatus.className = 'notes-status is-error';
+        notesStatus.innerHTML = 'Gagal menyimpan, teks dikembalikan. <button type="button" id="notes-retry">Coba lagi</button>';
+        notesStatus.querySelector('#notes-retry')?.addEventListener('click', () => {
+          notesEl.focus();
+          notesStatus.textContent = '';
+        });
+        if (redirect && handleAuthError(err, redirect)) return;
+      }
+    },
+  });
+  notesEl.addEventListener('input', () => {
+    notesStatus.className = 'notes-status';
+    notesStatus.textContent = 'Mengetik…';
+    notesAutosave.schedule(notesEl.value);
+  });
 
   let rating = t.rating;
 
-  function syncRating() {
-    main.querySelectorAll('[data-rating]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(Number(btn.dataset.rating) === rating));
+  function paintStars(value) {
+    main.querySelectorAll('[data-star]').forEach((btn) => {
+      const state = starState(value, Number(btn.dataset.star));
+      btn.dataset.state = state;
+      btn.setAttribute('aria-pressed', String(state !== 'empty'));
     });
-    main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
-    const big = main.querySelector('#rating-big-value');
-    if (big) big.textContent = rating == null ? '–' : String(rating);
+    const label = main.querySelector('#star-label');
+    if (label) label.textContent = ratingStarLabel(value) ?? 'Belum dinilai';
   }
 
-  main.querySelectorAll('[data-rating]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const n = Number(btn.dataset.rating);
-      rating = rating === n ? null : n;
+  function syncRating() {
+    paintStars(rating);
+    main.querySelector('#no-rating').setAttribute('aria-pressed', String(rating == null));
+    const heroValue = main.querySelector('#hero-rating-value');
+    if (heroValue) heroValue.innerHTML = `${rating == null ? '–' : rating}<i>/10</i>`;
+  }
+
+  main.querySelectorAll('[data-star]').forEach((btn) => {
+    const n = Number(btn.dataset.star);
+    const valueAt = (e) => {
+      const rect = btn.getBoundingClientRect();
+      const fraction = rect.width ? (e.clientX - rect.left) / rect.width : 1;
+      return starClickValue(n, fraction);
+    };
+    btn.addEventListener('mousemove', (e) => paintStars(valueAt(e)));
+    btn.addEventListener('mouseleave', () => paintStars(rating));
+    btn.addEventListener('focus', () => paintStars(n * 2));
+    btn.addEventListener('blur', () => paintStars(rating));
+    btn.addEventListener('click', (e) => {
+      // Keyboard (detail 0) = bintang penuh; klik yang sama lagi = hapus.
+      const value = e.detail === 0 ? n * 2 : valueAt(e);
+      rating = rating === value ? null : value;
       syncRating();
     });
   });
@@ -216,10 +479,116 @@ export async function initDetail(main, redirect) {
     return Number.isFinite(n) ? n : null;
   }
 
+  function syncStatusUi(pop = false) {
+    const heroDone = main.querySelector('#hero-done');
+    if (heroDone) {
+      heroDone.disabled = currentStatus === 'selesai';
+      heroDone.textContent = currentStatus === 'selesai' ? 'Sudah tamat' : 'Tandai selesai';
+    }
+    main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.status === currentStatus));
+    });
+    const stampEl = main.querySelector('#status-stamp');
+    if (stampEl) {
+      const [label, cls] = STATUS_STAMP[currentStatus] ?? [currentStatus, ''];
+      stampEl.textContent = label;
+      stampEl.className = `stamp ${cls}${pop ? ' stamp--pop' : ''}`;
+    }
+  }
+
+  async function changeStatus(next) {
+    if (next === currentStatus) return;
+    const prev = currentStatus;
+    currentStatus = next;
+    syncStatusUi(true);
+    if (next === 'selesai' && prev !== 'selesai') {
+      celebrateDone(main.querySelector('#status-stamp'));
+      playProjectorClick();
+    }
+    try {
+      const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
+      t = await updateTitle(t.id, patch);
+      currentStatus = t.status;
+      syncStatusUi(false);
+    } catch (err) {
+      currentStatus = prev;
+      syncStatusUi(false);
+      if (redirect && handleAuthError(err, redirect)) return;
+      showToast('Gagal mengganti status', true);
+    }
+  }
+  main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
+    chip.addEventListener('click', () => changeStatus(chip.dataset.status));
+  });
+  main.querySelector('#hero-done')?.addEventListener('click', () => changeStatus('selesai'));
+
+  // Stepper + +1 episode: optimistic, debounce, rollback, toast Urungkan.
+  const heroProgress = main.querySelector('#hero-progress');
+  function syncProgressUi() {
+    if (seasonEl) seasonEl.value = t.current_season ?? '';
+    if (episodeEl) episodeEl.value = t.current_episode ?? '';
+    if (heroProgress) heroProgress.textContent = formatProgress(t);
+  }
+  const progressSaver = createOptimisticSaver({
+    save: (patch) => updateTitle(t.id, patch),
+    rollback: (patch) => { Object.assign(t, patch); syncProgressUi(); },
+    onError: (err) => {
+      if (redirect && handleAuthError(err, redirect)) return;
+      showToast('Gagal menyimpan progres. Dikembalikan.', true);
+    },
+  });
+  function applyProgress(next, { toastUndo = false } = {}) {
+    const prev = { current_season: t.current_season ?? null, current_episode: t.current_episode ?? null };
+    Object.assign(t, next);
+    syncProgressUi();
+    progressSaver.schedule({ ...next }, prev);
+    if (toastUndo) {
+      showUndoToast(`Episode ${next.current_episode} ditandai`, {
+        onUndo: () => {
+          const wasPending = progressSaver.cancelPending();
+          Object.assign(t, prev);
+          syncProgressUi();
+          if (!wasPending) {
+            updateTitle(t.id, prev).catch(() => {
+              Object.assign(t, next);
+              syncProgressUi();
+              showUndoToast('Gagal mengurungkan.');
+            });
+          }
+        },
+      });
+    }
+  }
+  main.querySelectorAll('[data-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [field, delta] = btn.dataset.step.split(':');
+      if (field === 'season') {
+        applyProgress({ current_season: stepValue(t.current_season, Number(delta)), current_episode: t.current_episode ?? null });
+      } else {
+        applyProgress({ current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, Number(delta)) });
+      }
+    });
+  });
+  main.querySelectorAll('.js-plus-episode').forEach((btn) => btn.addEventListener('click', () => {
+    playProjectorClick();
+    applyProgress(
+      { current_season: t.current_season ?? null, current_episode: stepValue(t.current_episode, 1) },
+      { toastUndo: true },
+    );
+  }));
+  [seasonEl, episodeEl].forEach((el) => {
+    el?.addEventListener('change', () => {
+      applyProgress({
+        current_season: numberOrNull(seasonEl),
+        current_episode: numberOrNull(episodeEl),
+      });
+    });
+  });
+
   main.querySelector('#save').addEventListener('click', async (e) => {
     const saveBtn = e.currentTarget;
     if (saveBtn.disabled) return;
-    const nextStatus = statusEl.value;
+    const nextStatus = currentStatus;
     const patch = {
       status: nextStatus,
       rating,
@@ -231,15 +600,29 @@ export async function initDetail(main, redirect) {
       Object.assign(patch, applyStatusChange(t, nextStatus, new Date().toISOString().slice(0, 10)));
     }
 
+    const prevSavedStatus = t.status;
     saveBtn.disabled = true;
+    const saveLabel = saveBtn.innerHTML;
+    saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
     try {
+      await progressSaver.flush();
+      await notesAutosave.flush();
+      patch.notes = notesEl.value.trim() || null;
       t = await updateTitle(t.id, patch);
+      savedNotes = notesEl.value;
+      currentStatus = t.status;
+      syncStatusUi(false);
       showToast('Tersimpan', false);
+      if (t.status === 'selesai' && prevSavedStatus !== 'selesai') {
+        celebrateDone(main.querySelector('#status-stamp'));
+        playProjectorClick();
+      }
     } catch (err) {
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal menyimpan', true);
     } finally {
       saveBtn.disabled = false;
+      saveBtn.innerHTML = saveLabel;
     }
   });
 
@@ -257,13 +640,98 @@ export async function initDetail(main, redirect) {
     }
   });
 
+  // Backdrop + cast/sutradara/trailer dari TMDB details (extras).
+  // Function live lama tanpa extras: bagian itu sembunyi, halaman tetap utuh.
+  if (t.tmdb_id != null) {
+    fetchDetails((name, body) => supabase.functions.invoke(name, { body }), t.tmdb_id, t.type)
+      .then(({ metadata: meta, extras }) => {
+        if (meta?.backdrop_url) {
+          const hero = main.querySelector('#detail-hero');
+          const ambient = hero?.querySelector('.detail-hero__ambient img');
+          if (ambient) {
+            ambient.src = meta.backdrop_url;
+            hero.classList.add('has-backdrop');
+          }
+        }
+        if (!extras) return;
+        if (extras.runtime_minutes) {
+          const runtimeEl = main.querySelector('#meta-runtime');
+          if (runtimeEl) runtimeEl.textContent = ` · ${formatRuntimeID(extras.runtime_minutes)}${t.type === 'series' ? '/episode' : ''}`;
+        }
+        const cast = Array.isArray(extras.cast) ? extras.cast : [];
+        if (extras.director || cast.length) {
+          const block = main.querySelector('#cast-block');
+          if (extras.director) {
+            const line = main.querySelector('#director-line');
+            line.hidden = false;
+            line.innerHTML = `<span>${t.type === 'series' ? 'Kreator' : 'Sutradara'}</span> <b>${escapeHtml(extras.director)}</b>`;
+          }
+          main.querySelector('#cast-rail').innerHTML = cast.map((person) => `
+            <article class="cast-card" role="listitem">
+              ${person.profile_url
+                ? `<img src="${escapeHtml(person.profile_url)}" alt="" loading="lazy">`
+                : `<span class="cast-card__initial" aria-hidden="true">${escapeHtml(person.name.trim().charAt(0) || '?')}</span>`}
+              <span class="cast-card__name">${escapeHtml(person.name)}</span>
+              ${person.character ? `<span class="cast-card__char">${escapeHtml(person.character)}</span>` : ''}
+            </article>`).join('');
+          block.hidden = false;
+          enhanceRail(main.querySelector('#cast-rail'));
+        }
+        if (extras.trailer_key) {
+          const block = main.querySelector('#trailer-block');
+          const trailer = main.querySelector('#trailer');
+          trailer.innerHTML = `
+            <button class="trailer__facade" type="button" aria-label="Putar trailer resmi di YouTube">
+              <img src="https://i.ytimg.com/vi/${escapeHtml(extras.trailer_key)}/hqdefault.jpg" alt="" loading="lazy">
+              <span class="trailer__play" aria-hidden="true">▶</span>
+              <span class="trailer__label">Tonton trailer</span>
+            </button>`;
+          block.hidden = false;
+          trailer.querySelector('.trailer__facade').addEventListener('click', () => {
+            trailer.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="Trailer resmi ${name}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+          });
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Panel skor jalan paralel dengan ketersediaan; gagal = sembunyi diam-diam.
+  const scoresEl = main.querySelector('#scores');
+  const scoresPromise = (async () => {
+    try {
+      if (hasAnyScore(t.scores) && !isScoresStale(t, new Date())) {
+        latestScores = t.scores;
+        renderScores(scoresEl, t.scores);
+        main.querySelector('#hero-scores').innerHTML = heroScoresHtml(t.scores, rating);
+        return;
+      }
+      scoresEl.hidden = false;
+      scoresEl.innerHTML = `
+        <p class="eyebrow">Penilaian dunia luar</p>
+        <h2>Skor lengkap</h2>
+        <div class="skel-stack" role="status" aria-label="Mengumpulkan skor"><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div><div class="skeleton skel-row"></div></div>`;
+      const scores = await ensureScores(
+        t,
+        (functionName, body) => supabase.functions.invoke(functionName, { body }),
+        new Date(),
+        (titleId, patch) => updateTitle(titleId, patch)
+      );
+      latestScores = scores;
+      renderScores(scoresEl, scores);
+      main.querySelector('#hero-scores').innerHTML = heroScoresHtml(scores, rating);
+    } catch {
+      scoresEl.hidden = true;
+      scoresEl.innerHTML = '';
+    }
+  })();
+
   const availabilityEl = main.querySelector('#availability');
   if (t.tmdb_id == null) {
     availabilityEl.hidden = true;
   } else {
     availabilityEl.innerHTML = `
       <h2>Tersedia di ${escapeHtml(countryName(country))}</h2>
-      <div class="loading" role="status"><span class="spinner"></span>Memeriksa ketersediaan…</div>`;
+      <div class="skel-stack" role="status" aria-label="Memeriksa ketersediaan"><div class="skeleton skel-line"></div><div class="skeleton skel-line skel-line--short"></div></div>`;
     const cached = t.availability;
     const result = await ensureAvailability(
       t,
@@ -276,4 +744,6 @@ export async function initDetail(main, redirect) {
       t.availability_updated_at ?? (result && result !== cached ? new Date().toISOString() : null);
     renderAvailability(availabilityEl, result, country, updatedAt);
   }
+
+  await scoresPromise;
 }

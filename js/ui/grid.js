@@ -1,6 +1,7 @@
 import { posterSrc } from '../logic/poster.js';
 import { escapeHtml } from '../logic/escape.js';
 import { formatProgress } from '../logic/progress.js';
+import { emptyStateHtml } from './empty.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -16,21 +17,38 @@ const STATUS_CLASS = {
   dihentikan: 'chip--dropped',
 };
 
-function card(t) {
+const STATUS_STAMP = {
+  mau_ditonton: ['MAU', 'stamp--plan'],
+  sedang_ditonton: ['JALAN', ''],
+  selesai: ['TAMAT', 'stamp--done'],
+  dihentikan: ['STOP', 'stamp--dropped'],
+};
+
+function card(t, i) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
   const rating = t.rating == null ? '-' : `★ ${t.rating}`;
-  const year = t.year == null ? '-' : t.year;
+  const year = t.year == null ? '' : String(t.year);
   const status = STATUS_LABEL[t.status] ?? t.status;
+  const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? ['', ''];
+  const no = String(i + 1).padStart(3, '0');
+  const overlayMeta = [year, t.rating == null ? '' : rating].filter(Boolean).join(' · ');
 
-  return `<a class="poster-card" href="detail.html?id=${escapeHtml(t.id)}">
-    <img class="poster-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
-    <div class="poster-card__body">
-      <div class="poster-card__title">${name}</div>
-      <div class="poster-card__meta"><span>${year}</span><span>${rating}</span></div>
+  return `<a class="poster-card" href="detail.html?id=${escapeHtml(t.id)}" aria-label="${name}, ${escapeHtml(status)}">
+    <span class="poster-card__poster">
+      <img class="poster-card__img" src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy">
+      ${stampLabel ? `<span class="stamp ${stampCls}">${escapeHtml(stampLabel)}</span>` : ''}
+      <span class="poster-card__overlay">
+        <span class="poster-card__overlay-title">${name}</span>
+        <span class="poster-card__overlay-meta">${escapeHtml(status)}${overlayMeta ? ` · <b>${escapeHtml(overlayMeta)}</b>` : ''}</span>
+      </span>
+    </span>
+    <span class="poster-card__body">
+      <span class="poster-card__title">${name}</span>
+      <span class="poster-card__meta"><span>Arsip ${no}</span><span>${year}</span><span>${rating}</span></span>
       <span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span>
-      ${progress ? `<div class="muted">${escapeHtml(progress)}</div>` : ''}
-    </div>
+      ${progress ? `<span class="muted" style="font-size:14px">${escapeHtml(progress)}</span>` : ''}
+    </span>
   </a>`;
 }
 
@@ -38,9 +56,14 @@ function card(t) {
  * @param {import('../types.js').Title[]} ts
  * @returns {string}
  */
-export function gridHtml(ts) {
+export function gridHtml(ts, emptyOpts) {
   if (!ts.length) {
-    return '<div class="empty"><p>Belum ada judul</p><a class="btn" href="tambah.html">Tambah judul pertamamu</a></div>';
+    return emptyStateHtml(emptyOpts ?? {
+      title: 'Belum ada judul',
+      text: 'Arsipmu masih menunggu judul pertama. Satu film saja cukup untuk memulai.',
+      ctaHref: 'tambah.html',
+      ctaLabel: 'Tambah judul pertamamu',
+    });
   }
   return `<div class="poster-grid">${ts.map(card).join('')}</div>`;
 }
