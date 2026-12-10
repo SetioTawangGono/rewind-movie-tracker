@@ -95,3 +95,55 @@ export function stepperRhythm(state, now) {
 export function extraLayer(random = Math.random) {
   return random() < 1 / 3;
 }
+
+/**
+ * Pengali level dasar semua bunyi. Gain per nada di ui/sound.js
+ * ditulis kecil (0,01-0,075) supaya perbandingan antar lapisan
+ * gampang dibaca; tanpa pengali ini klik tunggal puncaknya cuma
+ * ~0,05 dan nyaris tak terdengar, sementara spam klik menumpuk
+ * banyak ekor bunyi sampai terdengar besar. Dengan pengali 3,
+ * klik tunggal puncaknya ~0,15-0,18: jelas terdengar tapi tetap
+ * lembut ASMR, jauh dari keras.
+ */
+export const LEVEL_BOOST = 3;
+
+/** Batas bunyi komposit yang boleh hidup bersamaan (semua jenis). */
+export const MAX_CONCURRENT_SOUNDS = 6;
+
+/** Batas bunyi sejenis yang boleh hidup bersamaan. */
+export const MAX_PER_KIND = 2;
+
+/**
+ * Normalisasi tumpukan: bunyi baru dilemahkan mengikuti jumlah
+ * bunyi yang sedang hidup, jadi total volume saat spam klik
+ * stabil dan tidak membesar progresif. Pangkat 0,75 lebih kuat
+ * dari equal-power (0,5) karena yang dikeluhkan adalah puncak
+ * tumpukan yang membesar. Bunyi pertama selalu skala penuh 1,
+ * kedua ~0,59, ketiga ~0,44, dst.
+ * @param {number} activeCount bunyi yang sedang hidup
+ * @returns {number} pengali gain dalam (0, 1]
+ */
+export function voiceScale(activeCount) {
+  return 1 / (1 + Math.max(0, activeCount)) ** 0.75;
+}
+
+/**
+ * Bolehkan bunyi baru mulai, dilihat dari batas voice bersamaan?
+ * @param {number} activeTotal bunyi hidup semua jenis
+ * @param {number} activeKind bunyi hidup sejenis
+ * @returns {boolean}
+ */
+export function canStartSound(activeTotal, activeKind) {
+  return activeTotal < MAX_CONCURRENT_SOUNDS && activeKind < MAX_PER_KIND;
+}
+
+/**
+ * Buang voice yang ekor bunyinya sudah lewat.
+ * @template {{endsAt: number}} T
+ * @param {T[]} voices
+ * @param {number} now ms
+ * @returns {T[]} voice yang masih hidup
+ */
+export function pruneVoices(voices, now) {
+  return voices.filter((v) => v.endsAt > now);
+}
