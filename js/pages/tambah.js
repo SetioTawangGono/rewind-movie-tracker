@@ -9,6 +9,7 @@ import { validatePosterFile, choosePosterSource, formatFileSize } from '../logic
 import { uploadPoster, removePoster } from '../poster-upload.js';
 import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
+import { playArchive, playChip, playError } from '../ui/sound.js';
 import { enhanceRail } from '../rail.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
@@ -137,6 +138,7 @@ export function initTambah(main, redirect) {
   const owned = new Set();
 
   function showMessage(text, kind) {
+    if (kind === 'error') playError();
     msg.innerHTML = `<div class="toast toast--${kind}">${escapeHtml(text)}</div>`;
   }
 
@@ -223,6 +225,7 @@ export function initTambah(main, redirect) {
       return;
     }
     owned.add(r.tmdb_id);
+    playArchive();
     showMessage('Ditambahkan ke koleksi', 'ok');
     btn.outerHTML = ownedButton();
   }
@@ -402,6 +405,7 @@ export function initTambah(main, redirect) {
 
   main.querySelectorAll('#manual-type .segment__item').forEach((btn) => {
     btn.addEventListener('click', () => {
+      playChip();
       manualType = btn.dataset.type;
       main.querySelectorAll('#manual-type .segment__item').forEach((b) => {
         b.setAttribute('aria-pressed', String(b === btn));
@@ -444,6 +448,7 @@ export function initTambah(main, redirect) {
         posterUrl = uploaded.url;
         uploadedPath = uploaded.path;
       } catch (err) {
+        playError();
         manualError.textContent = err?.message || 'Poster gagal diunggah. Judul belum tersimpan.';
         submit.disabled = false;
         submit.textContent = submitLabel;
@@ -470,6 +475,7 @@ export function initTambah(main, redirect) {
     const { error } = result;
     if (error) {
       if (uploadedPath) await removePoster(uploadedPath);
+      playError();
       manualError.textContent = errorMessage(error);
       return;
     }
@@ -482,6 +488,7 @@ export function initTambah(main, redirect) {
       b.setAttribute('aria-pressed', String(b.dataset.type === 'film'));
     });
     updateManualPreview();
+    playArchive();
     showMessage('Ditambahkan ke koleksi', 'ok');
   });
 

@@ -278,6 +278,9 @@
   <script type="module">
     import { POSTERS, applyPosterAssets } from './js/poster-assets.js';
     import { supabase } from './js/supabase.js';
+    import { attachGlobalSounds } from './js/ui/sound.js';
+
+    attachGlobalSounds();
 
     applyPosterAssets();
     import { runNowPlaying, runTrending } from './js/search.js';

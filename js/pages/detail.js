@@ -24,7 +24,10 @@ import { handleAuthError } from '../guard.js';
 import { createDebouncedAutosave } from '../logic/polish.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { celebrateDone } from '../ui/celebrate.js';
-import { playProjectorClick } from '../ui/sound.js';
+import {
+  playProjectorClick, playChip, playStar, playStepper,
+  playDone, playDelete, playToastSuccess, playError,
+} from '../ui/sound.js';
 import { shareOrDownloadCard } from '../ui/share-card.js';
 import { posterTransitionName } from '../logic/polish2.js';
 
@@ -458,16 +461,19 @@ export async function initDetail(main, redirect) {
       // Keyboard (detail 0) = bintang penuh; klik yang sama lagi = hapus.
       const value = e.detail === 0 ? n * 2 : valueAt(e);
       rating = rating === value ? null : value;
+      playStar(rating);
       syncRating();
     });
   });
 
   main.querySelector('#no-rating').addEventListener('click', () => {
     rating = null;
+    playStar(null);
     syncRating();
   });
 
   function showToast(message, isError) {
+    if (isError) playError(); else playToastSuccess();
     toast.hidden = false;
     toast.textContent = message;
     toast.className = `toast ${isError ? 'toast--error' : 'toast--ok'}`;
@@ -503,7 +509,7 @@ export async function initDetail(main, redirect) {
     syncStatusUi(true);
     if (next === 'selesai' && prev !== 'selesai') {
       celebrateDone(main.querySelector('#status-stamp'));
-      playProjectorClick();
+      playDone();
     }
     try {
       const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
@@ -518,7 +524,10 @@ export async function initDetail(main, redirect) {
     }
   }
   main.querySelectorAll('#status-chips [data-status]').forEach((chip) => {
-    chip.addEventListener('click', () => changeStatus(chip.dataset.status));
+    chip.addEventListener('click', () => {
+      if (chip.dataset.status !== 'selesai' || currentStatus === 'selesai') playChip();
+      changeStatus(chip.dataset.status);
+    });
   });
   main.querySelector('#hero-done')?.addEventListener('click', () => changeStatus('selesai'));
 
@@ -562,6 +571,7 @@ export async function initDetail(main, redirect) {
   main.querySelectorAll('[data-step]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [field, delta] = btn.dataset.step.split(':');
+      playStepper(Number(delta));
       if (field === 'season') {
         applyProgress({ current_season: stepValue(t.current_season, Number(delta)), current_episode: t.current_episode ?? null });
       } else {
@@ -615,7 +625,7 @@ export async function initDetail(main, redirect) {
       showToast('Tersimpan', false);
       if (t.status === 'selesai' && prevSavedStatus !== 'selesai') {
         celebrateDone(main.querySelector('#status-stamp'));
-        playProjectorClick();
+        playDone();
       }
     } catch (err) {
       if (redirect && handleAuthError(err, redirect)) return;
@@ -632,7 +642,8 @@ export async function initDetail(main, redirect) {
     delBtn.disabled = true;
     try {
       await deleteTitle(t.id);
-      location.href = 'koleksi.html';
+      playDelete();
+      setTimeout(() => { location.href = 'koleksi.html'; }, 200);
     } catch (err) {
       delBtn.disabled = false;
       if (redirect && handleAuthError(err, redirect)) return;

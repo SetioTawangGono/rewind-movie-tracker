@@ -1,5 +1,6 @@
 import { escapeHtml } from '../logic/escape.js';
 import { posterSrc } from '../logic/poster.js';
+import { playPalette } from './sound.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -152,6 +153,7 @@ export function initSearchPalette(root) {
 
   function open() {
     if (!palette.hidden) return;
+    playPalette(true);
     lastFocus = document.activeElement;
     backdrop.hidden = false;
     palette.hidden = false;
@@ -166,6 +168,7 @@ export function initSearchPalette(root) {
 
   function close() {
     if (palette.hidden) return;
+    playPalette(false);
     backdrop.hidden = true;
     palette.hidden = true;
     document.body.style.overflow = '';

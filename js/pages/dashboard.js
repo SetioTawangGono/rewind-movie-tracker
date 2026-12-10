@@ -4,7 +4,7 @@ import { fetchMetadata, runRecommendations } from '../search.js';
 import { pickRecommendationSource, recommendationHeading } from '../logic/saran.js';
 import { attachSwipe } from '../ui/swipe.js';
 import { celebrateDone } from '../ui/celebrate.js';
-import { playProjectorClick } from '../ui/sound.js';
+import { playProjectorClick, playDone, playArchive } from '../ui/sound.js';
 import { attachPosterMorph } from '../ui/poster-morph.js';
 import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
 import { showUndoToast } from '../ui/toast.js';
@@ -355,7 +355,7 @@ export async function initDashboard(main, redirect) {
     const stampEl = card?.querySelector('.stamp');
     if (stampEl) { stampEl.textContent = 'TAMAT'; stampEl.className = 'stamp stamp--done'; }
     celebrateDone(stampEl);
-    playProjectorClick();
+    playDone();
     const patch = { status: 'selesai' };
     if (!prevFinished) patch.finished_on = new Date().toISOString().slice(0, 10);
     let undone = false;
@@ -433,6 +433,7 @@ export async function initDashboard(main, redirect) {
           showUndoToast('Gagal mengarsipkan judul.');
           return;
         }
+        playArchive();
         btn.outerHTML = '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';
         showUndoToast(`"${r.title}" masuk arsip.`);
       });

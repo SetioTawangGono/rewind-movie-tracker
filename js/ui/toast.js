@@ -1,3 +1,5 @@
+import { playToastSuccess, playError } from './sound.js';
+
 let toastEl = null;
 let hideTimer = null;
 
@@ -7,6 +9,9 @@ let hideTimer = null;
  * @param {{undoLabel?: string, onUndo?: () => void, duration?: number}} [opts]
  */
 export function showUndoToast(message, { undoLabel = 'Urungkan', onUndo, duration = 5000 } = {}) {
+  // Bunyi pendamping: gagal = tumpul rendah, selain itu dua not lembut.
+  // Throttle di modul suara menahannya bila aksi utama baru berbunyi.
+  if (/^Gagal/.test(message)) playError(); else playToastSuccess();
   if (!toastEl) {
     toastEl = document.createElement('div');
     toastEl.className = 'toast-float';
