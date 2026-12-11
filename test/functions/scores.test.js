@@ -339,3 +339,26 @@ test('tanpa kedua key: 200 null semua, fetch tidak dipanggil', async () => {
   });
   assert.equal(calls.length, 0);
 });
+
+test('audit: rating string kosong Zapi tidak mengarang skor 0', async () => {
+  const fetchFn = async () => ({
+    status: 200,
+    json: async () => ({ data: { results: [{ title: 'Parasite', year: 2019, rating: '', voteCount: '' }] } }),
+  });
+  const res = await handleScoresRequest({ title: 'Parasite', year: 2019, type: 'film' }, fetchFn, 'k');
+  assert.equal(res.json.scores.imdb, null);
+});
+
+test('audit: MDBList 0 persen dengan votes dipertahankan, judul/tahun kosong tidak membuang hasil', async () => {
+  const fetchFn = async () => ({
+    status: 200,
+    json: async () => ({ title: '', year: '', ratings: [
+      { source: 'tomatoes', value: 0, votes: 40 },
+      { source: 'metacritic', value: 0, votes: 0 },
+    ] }),
+  });
+  const res = await handleScoresRequest(
+    { title: 'Film Buruk', year: 2020, type: 'film', tmdb_id: 1 }, fetchFn, { mdblistKey: 'm' });
+  assert.equal(res.json.scores.rottenTomatoes.tomatometer, 0);
+  assert.equal(res.json.scores.metacritic, null);
+});

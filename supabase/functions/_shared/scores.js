@@ -69,10 +69,22 @@ export function isTitleMatch(resultTitle, resultYear, title, year) {
 function num(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string') {
-    const parsed = Number(value.replace('%', '').trim());
+    // '' dan '%' harus null: Number('') === 0 akan mengarang skor 0.
+    let cleaned = value.replace(/[%\s]/g, '');
+    if (/^\d{1,3}(,\d{3})+$/.test(cleaned)) cleaned = cleaned.replace(/,/g, '');
+    if (!cleaned) return null;
+    const parsed = Number(cleaned);
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
+}
+
+/** Skor 0 hanya nyata bila ada penilai; tanpa itu 0 berarti sumber kosong. */
+function scoreOrNull(value, count) {
+  const n = num(value);
+  if (n == null || n < 0) return null;
+  if (n === 0 && !(num(count) > 0)) return null;
+  return n;
 }
 
 function text(value, max = 500) {
@@ -126,7 +138,7 @@ async function fetchImdb(fetchFn, apiKey, title, year, type) {
   if (!hit) return null;
 
   const rating = num(hit.rating);
-  if (rating == null) return null;
+  if (rating == null || rating <= 0) return null;
   const id = text(hit.id, 32);
   return {
     rating,
@@ -149,8 +161,8 @@ async function fetchRottenTomatoes(fetchFn, apiKey, title, year, type) {
   );
   if (!data || !isTitleMatch(data.title, data.year, title, year)) return null;
 
-  const tomatometer = num(data.tomatometer);
-  const audienceScore = num(data.audienceScore);
+  const tomatometer = scoreOrNull(data.tomatometer, data.criticReviewCount);
+  const audienceScore = scoreOrNull(data.audienceScore, data.audienceReviewCount);
   if (tomatometer == null && audienceScore == null) return null;
   return {
     tomatometer,
@@ -173,8 +185,8 @@ async function fetchMetacritic(fetchFn, apiKey, title, year, type) {
   );
   if (!data || !isTitleMatch(data.title, data.year, title, year)) return null;
 
-  const metascore = num(data.metascore);
-  const userScore = num(data.userScore);
+  const metascore = scoreOrNull(data.metascore, data.criticReviewCount);
+  const userScore = scoreOrNull(data.userScore, data.userReviewCount ?? data.criticReviewCount);
   if (metascore == null && userScore == null) return null;
   return {
     metascore,
@@ -199,7 +211,7 @@ async function fetchLetterboxd(fetchFn, apiKey, title, year, type) {
     );
     if (!data || !isTitleMatch(data.title, data.year, title, year)) continue;
     const rating = num(data.rating);
-    if (rating == null) continue;
+    if (rating == null || rating <= 0) continue;
     return { rating, ratingCount: num(data.ratingCount), url: url(data.url) };
   }
   return null;
@@ -217,10 +229,10 @@ function positive(value) {
  * (IMDb 0-10, Tomatoes 0-100, Letterboxd 0-5); `score` ternormalisasi 0-100
  * dipakai hanya bila value hilang, dikonversi balik dengan `scoreDivisor`.
  */
-function ratingValue(entry, scoreDivisor) {
-  const value = positive(entry?.value);
+function ratingValue(entry, scoreDivisor, allowZero = false) {
+  const value = allowZero ? scoreOrNull(entry?.value, entry?.votes) : positive(entry?.value);
   if (value != null) return value;
-  const score = positive(entry?.score);
+  const score = allowZero ? scoreOrNull(entry?.score, entry?.votes) : positive(entry?.score);
   return score == null ? null : score / scoreDivisor;
 }
 
@@ -248,11 +260,13 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type) {
   }
   if (!data || typeof data !== 'object') return null;
 
-  const resultTitle = data.title ?? data.name;
-  const resultYear = data.year ?? data.release_year ??
-    (typeof data.released === 'string' ? Number(data.released.slice(0, 4)) : null);
+  const resultTitle = text(data.title) ?? text(data.name);
+  const releasedYear = typeof data.released === 'string' && /^\d{4}/.test(data.released)
+    ? Number(data.released.slice(0, 4))
+    : null;
+  const resultYear = num(data.year) ?? num(data.release_year) ?? releasedYear;
   if (resultTitle != null && normalizeTitle(resultTitle) !== normalizeTitle(title)) return null;
-  if (resultYear != null && year != null && Number(resultYear) !== year) return null;
+  if (resultYear != null && resultYear > 0 && year != null && resultYear !== year) return null;
 
   const ratings = Array.isArray(data.ratings) ? data.ratings : [];
   const bySource = {};
@@ -280,9 +294,9 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type) {
 
   const tomatoes = pick('tomatoes', 'rottentomatoes');
   const audience = pick('tomatoesaudience', 'popcorn', 'audiencescore', 'tomatoespopcorn');
-  const tomatometer = tomatoes && ratingValue(tomatoes, 1);
-  const audienceScore = audience && ratingValue(audience, 1);
-  if (tomatometer || audienceScore) {
+  const tomatometer = tomatoes ? ratingValue(tomatoes, 1, true) : null;
+  const audienceScore = audience ? ratingValue(audience, 1, true) : null;
+  if (tomatometer != null || audienceScore != null) {
     scores.rottenTomatoes = {
       tomatometer: tomatometer ?? null,
       audienceScore: audienceScore ?? null,
@@ -295,9 +309,9 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type) {
 
   const metacritic = pick('metacritic');
   const metacriticUser = pick('metacriticuser', 'userscore');
-  const metascore = metacritic && ratingValue(metacritic, 1);
-  const userScore = metacriticUser && ratingValue(metacriticUser, 10);
-  if (metascore || userScore) {
+  const metascore = metacritic ? ratingValue(metacritic, 1, true) : null;
+  const userScore = metacriticUser ? ratingValue(metacriticUser, 10, true) : null;
+  if (metascore != null || userScore != null) {
     scores.metacritic = {
       metascore: metascore ?? null,
       userScore: userScore ?? null,

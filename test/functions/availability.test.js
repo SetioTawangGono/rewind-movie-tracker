@@ -193,3 +193,24 @@ test('handleAvailabilityRequest validasi body', async () => {
     assert.deepEqual(res.json, { error: 'bad_request' });
   }
 });
+
+test('audit: array kosong kunci besar tidak menutupi data kunci kecil, dedup case-insensitive', () => {
+  const raw = { streamingOptions: {
+    ID: [],
+    id: [
+      { service: { name: 'Netflix' }, type: 'Subscription', link: ' https://netflix.com/x ' },
+      { service: { name: 'netflix' }, type: 'subscription', link: 'https://netflix.com/y' },
+      { service: { name: 'Jahat' }, type: 'free', link: 'javascript:alert(1)' },
+    ],
+  } };
+  assert.deepEqual(mapAvailability(raw, 'ID').platforms, [
+    { name: 'Netflix', kind: 'subscription', link: 'https://netflix.com/x' },
+    { name: 'Jahat', kind: 'free', link: null },
+  ]);
+});
+
+test('audit: kode negara bukan huruf ditolak', async () => {
+  const res = await handleAvailabilityRequest(
+    { tmdb_id: 1, type: 'film', country: '12' }, okFetch({}), 'k');
+  assert.equal(res.status, 400);
+});
