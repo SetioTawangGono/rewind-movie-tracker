@@ -19,6 +19,8 @@ import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { countUpValue, formatNumberID } from '../logic/polish.js';
 import { enhanceRail } from '../rail.js';
+import { ownedByTmdb, previewAction } from '../logic/preview.js';
+import { openTitlePreview } from '../ui/title-preview.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -158,7 +160,7 @@ function latestTable(ts) {
       });
       return `<tr>
         <td class="table__no">${arsipNo(i)}</td>
-        <td class="table__title">${escapeHtml(t.title)}</td>
+        <td class="table__title"><a href="detail.html?id=${escapeHtml(t.id)}">${escapeHtml(t.title)}</a></td>
         <td><span class="chip">${escapeHtml(type)}</span></td>
         <td><span class="chip ${STATUS_CLASS[t.status] ?? ''}">${escapeHtml(status)}</span></td>
         <td class="muted">${date}</td>
@@ -403,38 +405,72 @@ export async function initDashboard(main, redirect) {
     const section = main.querySelector('#dash-rekomendasi');
     const rail = main.querySelector('#dash-rekomendasi-rail');
     if (!section || !rail) return;
-    const owned = new Set(titles.map((t) => t.tmdb_id).filter((id) => Number.isInteger(id)));
+    const owned = ownedByTmdb(titles);
     const found = results.filter((r) => r.tmdb_id !== source.tmdb_id).slice(0, 12);
     if (!found.length) return;
     main.querySelector('#dash-rekomendasi-judul').textContent = recommendationHeading(source);
-    rail.innerHTML = `<div class="rail" role="list" aria-label="Rekomendasi">${found.map((r, i) => `
-      <article class="rail-card">
-        <span class="rail-card__poster"><img src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy"></span>
+    rail.innerHTML = `<div class="rail" role="list" aria-label="Rekomendasi">${found.map((r, i) => {
+      const action = previewAction(r, owned);
+      const poster = `<img src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy" draggable="false">`;
+      const posterHtml = action.kind === 'archive'
+        ? `<a class="rail-card__poster" href="detail.html?id=${escapeHtml(action.id)}" aria-label="Buka detail arsip ${escapeHtml(r.title)}">${poster}</a>`
+        : `<button class="rail-card__poster" type="button" data-preview="${i}" aria-label="Pratinjau ${escapeHtml(r.title)}">${poster}</button>`;
+      const titleHtml = action.kind === 'archive'
+        ? `<a class="rail-card__title" href="detail.html?id=${escapeHtml(action.id)}">${escapeHtml(r.title)}</a>`
+        : `<button class="rail-card__title" type="button" data-preview="${i}">${escapeHtml(r.title)}</button>`;
+      return `
+      <article class="rail-card" data-rek="${i}">
+        ${posterHtml}
         <div class="rail-card__body">
-          <span class="rail-card__title">${escapeHtml(r.title)}</span>
+          ${titleHtml}
           <span class="rail-card__meta">${r.type === 'series' ? 'Series' : 'Film'}${r.year != null ? ` · ${r.year}` : ''}</span>
-          ${owned.has(r.tmdb_id)
+          ${action.kind === 'archive'
             ? '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>'
             : `<button class="btn rail-card__plus" type="button" data-arsip="${i}">+ Arsipkan</button>`}
         </div>
-      </article>`).join('')}</div>`;
+      </article>`;
+    }).join('')}</div>`;
     section.hidden = false;
     attachPosterGlow(section);
     enhanceRail(rail.querySelector('.rail'));
+    const markOwned = (i, archiveId) => {
+      const r = found[i];
+      if (archiveId) owned.set(r.tmdb_id, archiveId);
+      const card = rail.querySelector(`[data-rek="${i}"]`);
+      const btn = card?.querySelector('[data-arsip]');
+      if (btn) btn.outerHTML = '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';
+      if (archiveId && card) {
+        card.querySelectorAll('[data-preview]').forEach((el) => {
+          const link = document.createElement('a');
+          link.className = el.className;
+          link.href = `detail.html?id=${archiveId}`;
+          link.innerHTML = el.innerHTML;
+          el.replaceWith(link);
+        });
+      }
+    };
+    rail.querySelectorAll('[data-preview]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = Number(el.dataset.preview);
+        openTitlePreview(found[i], { onArchived: (t) => markOwned(i, t?.id) });
+      });
+    });
     rail.querySelectorAll('[data-arsip]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const r = found[Number(btn.dataset.arsip)];
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const i = Number(btn.dataset.arsip);
+        const r = found[i];
         btn.disabled = true;
         const metadata = await fetchMetadata(invoke, r.tmdb_id, r.type);
         if (!metadata) { btn.disabled = false; showUndoToast('Gagal mengambil data judul.'); return; }
-        const { error: addError } = await addTitle({ ...metadata, status: 'mau_ditonton' });
+        const { title, error: addError } = await addTitle({ ...metadata, status: 'mau_ditonton' });
         if (addError && addError !== 'duplicate') {
           btn.disabled = false;
           showUndoToast('Gagal mengarsipkan judul.');
           return;
         }
         playArchive();
-        btn.outerHTML = '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';
+        markOwned(i, title?.id);
         showUndoToast(`"${r.title}" masuk arsip.`);
       });
     });

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../logic/escape.js';
 import { posterSrc } from '../logic/poster.js';
 import { playPalette } from './sound.js';
+import { ownedByTmdb, previewAction } from '../logic/preview.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -11,7 +12,8 @@ const STATUS_LABEL = {
 
 /**
  * Pencarian global Ctrl+K / Cmd+K: popup kaca, hasil koleksi sendiri
- * (klik ke detail) + hasil TMDB (klik ke Tambah dengan query terisi).
+ * (klik ke detail arsip) + hasil TMDB (sudah arsip ke detail, belum
+ * membuka pratinjau tanpa rating/catatan).
  * Data dimuat lazy saat popup pertama dibuka.
  * @param {HTMLElement} root elemen .app dari shell
  * @returns {{open: () => void}}
@@ -28,7 +30,7 @@ export function initSearchPalette(root) {
         <kbd class="palette__kbd">Esc</kbd>
       </div>
       <div class="palette__list" id="palette-list" role="listbox" aria-label="Hasil pencarian"></div>
-      <p class="palette__hint">↑↓ pilih · Enter buka · hasil TMDB membuka halaman Tambah</p>
+      <p class="palette__hint">↑↓ pilih · Enter buka · hasil TMDB membuka pratinjau</p>
     </div>
   `);
 
@@ -95,14 +97,18 @@ export function initSearchPalette(root) {
     });
   }
 
-  function choose(i) {
+  async function choose(i) {
     const item = items[i];
     if (!item) return;
+    const action = previewAction(item, ownedByTmdb(titles ?? []));
     close();
-    if (item.kind === 'own') {
-      location.href = `detail.html?id=${encodeURIComponent(item.id)}`;
-    } else {
-      location.href = `tambah.html?q=${encodeURIComponent(item.title)}`;
+    if (action.kind === 'archive') {
+      location.href = `detail.html?id=${encodeURIComponent(action.id)}`;
+    } else if (action.kind === 'preview') {
+      const { openTitlePreview } = await import('./title-preview.js');
+      openTitlePreview(item, {
+        onArchived: (t) => { if (t?.id) titles = [...(titles ?? []), { ...item, id: t.id }]; },
+      });
     }
   }
 
@@ -138,7 +144,7 @@ export function initSearchPalette(root) {
         location.href = 'login.html';
         return;
       }
-      const ownedTmdb = new Set(own.map((t) => t.tmdb_id));
+      const ownedTmdb = ownedByTmdb(titles ?? []);
       const tmdb = results
         .filter((r) => !ownedTmdb.has(r.tmdb_id))
         .slice(0, 6)
