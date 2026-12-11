@@ -32,7 +32,32 @@ export function yearFrom(date) {
   if (!date) return null;
   const s = String(date);
   if (!/^\d{4}/.test(s)) return null;
-  return parseInt(s.slice(0, 4), 10);
+  const year = parseInt(s.slice(0, 4), 10);
+  return year > 0 ? year : null; // TMDB kadang mengirim 0000-00-00
+}
+
+/** Teks bersih atau null; string kosong/whitespace tidak boleh lolos. */
+function cleanText(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Judul pertama yang tidak kosong: lokal, lalu nama alternatif, lalu asli. */
+function pickTitle(...values) {
+  for (const value of values) {
+    const title = cleanText(value);
+    if (title) return title;
+  }
+  return '';
+}
+
+function positiveInt(value) {
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
 }
 
 function posterUrl(path) {
@@ -64,17 +89,20 @@ export function cleanOverview(value) {
  * @returns {SearchResult[]}
  */
 export function mapSearchResults(raw, fallbackType) {
-  return (raw.results ?? [])
+  return asArray(raw?.results)
     .filter(
       (item) =>
-        item.media_type === 'movie' ||
-        item.media_type === 'tv' ||
-        (!item.media_type && (fallbackType === 'film' || fallbackType === 'series')),
+        item &&
+        typeof item === 'object' &&
+        positiveInt(item.id) != null &&
+        (item.media_type === 'movie' ||
+          item.media_type === 'tv' ||
+          (!item.media_type && (fallbackType === 'film' || fallbackType === 'series'))),
     )
     .map((item) => ({
       tmdb_id: item.id,
       type: item.media_type ? (item.media_type === 'movie' ? 'film' : 'series') : fallbackType,
-      title: item.title ?? item.name ?? '',
+      title: pickTitle(item.title, item.name, item.original_title, item.original_name),
       year: yearFrom(item.release_date || item.first_air_date),
       poster_url: posterUrl(item.poster_path),
       overview: cleanOverview(item.overview),
@@ -97,14 +125,18 @@ export function mapDetails(raw, type, fallbackRaw = null) {
   return {
     tmdb_id: raw.id,
     type,
-    title: raw.title ?? raw.name ?? '',
+    title: pickTitle(
+      raw.title, raw.name,
+      fallbackRaw?.title, fallbackRaw?.name,
+      raw.original_title, raw.original_name,
+    ),
     year: yearFrom(raw.release_date || raw.first_air_date),
     poster_url: posterUrl(raw.poster_path),
     overview: overviewId ?? overviewEn,
     overview_lang: overviewId ? 'id' : overviewEn ? 'en' : null,
-    genres: (raw.genres ?? []).map((genre) => genre.name),
-    total_seasons: isSeries ? raw.number_of_seasons ?? null : null,
-    total_episodes: isSeries ? raw.number_of_episodes ?? null : null,
+    genres: [...new Set(asArray(raw.genres).map((genre) => cleanText(genre?.name)).filter(Boolean))],
+    total_seasons: isSeries ? positiveInt(raw.number_of_seasons) : null,
+    total_episodes: isSeries ? positiveInt(raw.number_of_episodes) : null,
     backdrop_url: backdropUrl(raw.backdrop_path),
   };
 }
@@ -122,18 +154,19 @@ export function mapDetails(raw, type, fallbackRaw = null) {
  */
 export function mapExtras(raw, type) {
   raw = raw && typeof raw === 'object' ? raw : {};
-  const cast = (raw.credits?.cast ?? []).slice(0, 10).map((person) => ({
-    name: person.name ?? '',
-    character: person.character || null,
-    profile_url: person.profile_path ? PROFILE_BASE + person.profile_path : null,
+  const cast = asArray(raw.credits?.cast).slice(0, 10).map((person) => ({
+    name: cleanText(person?.name) ?? '',
+    character: cleanText(person?.character),
+    profile_url: person?.profile_path ? PROFILE_BASE + person.profile_path : null,
   })).filter((person) => person.name);
 
-  const crew = raw.credits?.crew ?? [];
-  const director =
-    crew.find((person) => person.job === 'Director')?.name ??
-    (type === 'series' ? raw.created_by?.[0]?.name ?? null : null);
+  const crew = asArray(raw.credits?.crew);
+  const director = pickTitle(
+    crew.find((person) => person?.job === 'Director')?.name,
+    type === 'series' ? asArray(raw.created_by)[0]?.name : null,
+  ) || null;
 
-  const videos = (raw.videos?.results ?? []).filter(
+  const videos = asArray(raw.videos?.results).filter(
     (v) => v.site === 'YouTube' && typeof v.key === 'string' && /^[\w-]{6,20}$/.test(v.key),
   );
   const trailer =
@@ -142,7 +175,9 @@ export function mapExtras(raw, type) {
     videos.find((v) => v.type === 'Teaser' && v.official) ??
     null;
 
-  const runtime = type === 'film' ? raw.runtime : raw.episode_run_time?.[0];
+  const runtime = type === 'film'
+    ? raw.runtime
+    : asArray(raw.episode_run_time).find((value) => Number.isFinite(value) && value > 0);
   return {
     cast,
     director: director || null,
@@ -166,6 +201,7 @@ async function fetchTmdbJson(url, fetchFn, token) {
   } catch {
     return { status: 502, json: { error: 'upstream' } };
   }
+  if (!res) return { status: 502, json: { error: 'upstream' } };
   if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
   if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
   try {
@@ -210,7 +246,7 @@ export async function handleTmdbRequest(body, fetchFn, token) {
   let url;
   if (body?.mode === 'search') {
     const query = typeof body.query === 'string' ? body.query.trim() : '';
-    if (!query) return badRequest();
+    if (!query || query.length > 200) return badRequest();
     url = `${API_BASE}/search/multi?query=${encodeURIComponent(query)}&language=id-ID`;
   } else if (body?.mode === 'now_playing') {
     url = `${API_BASE}/movie/now_playing?language=id-ID&region=ID`;

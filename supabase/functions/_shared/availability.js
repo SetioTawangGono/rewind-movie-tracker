@@ -5,8 +5,11 @@ const MOTN_BASE = 'https://api.movieofthenight.com/v4';
 
 function optionsFor(raw, cc) {
   const opts = raw?.streamingOptions;
-  if (!opts) return undefined;
-  return opts[cc] ?? opts[cc.toLowerCase()];
+  if (!opts || typeof cc !== 'string') return undefined;
+  const upper = Array.isArray(opts[cc]) ? opts[cc] : [];
+  const lower = Array.isArray(opts[cc.toLowerCase()]) ? opts[cc.toLowerCase()] : [];
+  // Array kosong di satu kunci tidak boleh menutupi data di kunci lain.
+  return upper.length ? upper : lower;
 }
 
 /**
@@ -15,21 +18,22 @@ function optionsFor(raw, cc) {
  * @returns {import('../../../js/types.js').Availability}
  */
 export function mapAvailability(raw, country) {
-  const cc = typeof country === 'string' ? country.toUpperCase() : country;
+  const cc = typeof country === 'string' ? country.trim().toUpperCase() : country;
   const options = optionsFor(raw, cc);
   const seen = new Set();
   const platforms = [];
 
   for (const opt of Array.isArray(options) ? options : []) {
     const name = typeof opt?.service?.name === 'string' ? opt.service.name.trim() : '';
-    const kind = opt?.type;
+    const kind = typeof opt?.type === 'string' ? opt.type.trim().toLowerCase() : opt?.type;
     if (!name || !KINDS.includes(kind)) continue;
 
-    const key = `${name}\u0000${kind}`;
+    const key = `${name.toLowerCase()}\u0000${kind}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const link = typeof opt.link === 'string' && opt.link.trim() ? opt.link : null;
+    const rawLink = typeof opt.link === 'string' ? opt.link.trim() : '';
+    const link = rawLink && !/^(javascript|data|vbscript):/i.test(rawLink) ? rawLink : null;
     platforms.push({ name, kind, link });
   }
 
@@ -52,12 +56,12 @@ export async function handleAvailabilityRequest(body, fetchFn, key) {
     tmdbId <= 0 ||
     (type !== 'film' && type !== 'series') ||
     typeof country !== 'string' ||
-    country.length !== 2
+    !/^[A-Za-z]{2}$/.test(country.trim())
   ) {
     return { status: 400, json: { error: 'bad_request' } };
   }
 
-  const cc = country.toUpperCase();
+  const cc = country.trim().toUpperCase();
   const path = type === 'film' ? 'movie' : 'tv';
   // Kunci dari platform Movie of the Night (motn-key-...) memakai API v4 sendiri;
   // kunci RapidAPI memakai host p.rapidapi.com.
@@ -76,6 +80,7 @@ export async function handleAvailabilityRequest(body, fetchFn, key) {
     return { status: 502, json: { error: 'upstream' } };
   }
 
+  if (!res) return { status: 502, json: { error: 'upstream' } };
   if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
   if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
 

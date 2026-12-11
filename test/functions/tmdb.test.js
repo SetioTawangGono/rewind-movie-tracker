@@ -5,6 +5,7 @@ import {
   yearFrom,
   mapSearchResults,
   mapDetails,
+  mapExtras,
   handleTmdbRequest,
 } from '../../supabase/functions/_shared/tmdb.js';
 
@@ -395,4 +396,42 @@ test('sinopsis: hasil daftar overview kosong/whitespace jadi null', () => {
     { id: 3, media_type: 'movie', title: 'C', overview: '  Ada sinopsis  ' },
   ] });
   assert.deepEqual(r.map((x) => x.overview), [null, null, 'Ada sinopsis']);
+});
+
+test('audit: judul kosong jatuh ke nama/asli, item rusak dibuang', () => {
+  const r = mapSearchResults({ results: [
+    null,
+    { id: 1, media_type: 'tv', title: '', name: 'Nama Series' },
+    { id: 2, media_type: 'movie', title: '  ', original_title: 'Judul Asli' },
+    { media_type: 'movie', title: 'Tanpa ID' },
+  ] });
+  assert.deepEqual(r.map((x) => x.title), ['Nama Series', 'Judul Asli']);
+  assert.deepEqual(mapSearchResults({ results: 'rusak' }), []);
+  assert.equal(yearFrom('0000-00-00'), null);
+});
+
+test('audit: details genre kosong dibuang, season/episode 0 jadi null, judul fallback en', () => {
+  const m = mapDetails(
+    { id: 1, title: '', genres: [{ name: '' }, { name: 'Drama' }, {}, { name: 'Drama' }],
+      number_of_seasons: 0, number_of_episodes: 0 },
+    'series',
+    { name: 'English Title' },
+  );
+  assert.equal(m.title, 'English Title');
+  assert.deepEqual(m.genres, ['Drama']);
+  assert.equal(m.total_seasons, null);
+  assert.equal(m.total_episodes, null);
+  assert.deepEqual(mapDetails({ id: 1, genres: 'Drama' }, 'film').genres, []);
+});
+
+test('audit: extras runtime episode 0 dilewati, cast whitespace dibuang, kreator fallback', () => {
+  const e = mapExtras({
+    episode_run_time: [0, 45],
+    credits: { cast: [{ name: '  ', character: 'X' }, { name: 'Aktor', character: '  ' }],
+               crew: [{ job: 'Director', name: '' }] },
+    created_by: [{ name: 'Kreator' }],
+  }, 'series');
+  assert.equal(e.runtime_minutes, 45);
+  assert.deepEqual(e.cast, [{ name: 'Aktor', character: null, profile_url: null }]);
+  assert.equal(e.director, 'Kreator');
 });
