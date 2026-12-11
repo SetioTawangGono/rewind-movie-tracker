@@ -2,6 +2,7 @@ import { initTheme } from './theme.js';
 import { escapeHtml } from '../logic/escape.js';
 import { initSearchPalette } from './search-palette.js';
 import { attachGlobalSounds } from './sound.js';
+import { applyMotionPref } from './motion.js';
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard.html'],
@@ -43,6 +44,7 @@ function navLinks(active) {
 
 export function renderShell(active) {
   initTheme();
+  applyMotionPref();
   attachGlobalSounds();
 
   const root = document.getElementById('app');

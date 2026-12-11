@@ -26,7 +26,7 @@
     if (session) {
       const main = renderShell('pengaturan');
       document.getElementById('logout')?.addEventListener('click', async () => { await signOut(); redirect('login.html'); });
-      initPengaturan(main, { getProfile, updateProfile, redirect });
+      initPengaturan(main, { getProfile, updateProfile, redirect, email: session.user?.email ?? null });
     }
   </script>
 </body>

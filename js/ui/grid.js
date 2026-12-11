@@ -27,7 +27,7 @@ const STATUS_STAMP = {
 function card(t, i) {
   const name = escapeHtml(t.title);
   const progress = formatProgress(t);
-  const rating = t.rating == null ? '-' : `★ ${t.rating}`;
+  const rating = t.rating == null ? '-' : `★ ${t.rating}/10`;
   const year = t.year == null ? '' : String(t.year);
   const status = STATUS_LABEL[t.status] ?? t.status;
   const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? ['', ''];

@@ -267,7 +267,7 @@ export async function initDashboard(main, redirect) {
         ${stat('Total judul', titles.length)}
         ${stat('Tamat', byStatus.selesai)}
         ${stat('Sedang jalan', byStatus.sedang_ditonton)}
-        ${stat('Rata-rata rating', avg, 1)}
+        ${stat('Rata-rata rating /10', avg, 1)}
       </div>
       ${body}
     </div>

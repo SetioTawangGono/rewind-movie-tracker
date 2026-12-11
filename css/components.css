@@ -1584,3 +1584,117 @@ body.focus-mode .detail-hero__actions { visibility: hidden; }
   body.focus-mode .detail-bottom { margin-top: var(--s5); }
   .skel-detail-inner { grid-template-columns: 104px 1fr; }
 }
+
+/* ============================================================
+   Panel Arsipku profesional: grup berlabel sejajar, rating
+   satu bahasa skala /10, stepper angka selalu terlihat.
+   Penyebab angka season/episode dulu hilang: input width 100%
+   + padding lebar terjepit flex sempit, angka tengah terpotong.
+   ============================================================ */
+.arsip-panel { gap: 0; padding: var(--s5); }
+.arsip-panel__head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3);
+  padding-bottom: var(--s4);
+}
+.arsip-panel__no {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--text-muted); white-space: nowrap;
+}
+.arsip-group { padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.arsip-group__head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+.arsip-group__head > span:first-child, .arsip-group__head > label {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
+}
+.arsip-group__meta {
+  font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: nowrap;
+}
+.arsip-status { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.arsip-status .filter-chip { width: 100%; text-align: center; padding: 10px 8px; }
+.arsip-rating { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.arsip-rating .stars { flex-wrap: nowrap; gap: 0; }
+.arsip-rating .stars__clear { white-space: nowrap; padding-right: 0; }
+.arsip-rating .star { font-size: 34px; padding: 2px; }
+.arsip-rating__value {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--gold);
+  border: 1px solid rgba(228,192,99,0.45); border-radius: 999px; padding: 3px 12px;
+  white-space: nowrap;
+}
+.arsip-hint { margin: var(--s2) 0 0; font-size: 12px; color: var(--text-muted); }
+.arsip-progress { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.arsip-progress .field { min-width: 0; }
+.arsip-progress .detail__plus, .arsip-group .detail__plus { width: 100%; margin-top: var(--s3); }
+.stepper { width: 100%; }
+.stepper button { width: 40px; }
+.stepper .input {
+  flex: 1 1 auto; width: auto; min-width: 48px; padding: 12px 4px;
+  color: var(--text-warm); font-weight: 700; background: var(--surface-2);
+}
+.arsip-group .textarea { width: 100%; }
+.arsip-group .notes-status { min-height: 0; text-align: right; }
+.arsip-panel__foot {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3);
+  border-top: 1px solid var(--line); padding-top: var(--s4);
+}
+.arsip-panel__foot .btn { width: 100%; }
+.arsip-panel__foot .toast { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .arsip-panel { padding: var(--s4); }
+  .arsip-rating .star { font-size: 30px; }
+}
+
+/* Kurangi animasi dari Pengaturan (kelas di <html>) */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ============================================================
+   Pengaturan dua kolom: kartu anggota visual kiri, formulir
+   dan fitur kanan. Mobile tumpuk.
+   ============================================================ */
+.pengaturan {
+  max-width: none; display: grid; grid-template-columns: 400px minmax(0, 1fr);
+  gap: var(--s5); align-items: start;
+}
+.member-card {
+  position: sticky; top: 96px; overflow: hidden;
+  border: 1px solid rgba(228,192,99,0.4); border-radius: var(--radius-lg);
+  padding: var(--s5);
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(228,192,99,0.22), transparent 55%),
+    linear-gradient(160deg, #1B1B1E, #101012 70%);
+  box-shadow: 0 28px 64px rgba(0,0,0,0.55);
+}
+.member-card__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s6); }
+.member-card__brand { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--text-warm); }
+.member-card__brand b { color: var(--gold); }
+.member-card .eyebrow { margin: 0 0 var(--s2); }
+.member-card__name {
+  margin: 0; font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(34px, 4vw, 44px); line-height: 1.05; overflow-wrap: anywhere;
+}
+.member-card__email { margin: var(--s2) 0 0; font-family: var(--font-mono); font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.member-card__tagline { margin: var(--s3) 0 0; color: var(--ink-soft); font-style: italic; font-family: var(--font-display); font-size: 17px; }
+.member-card__stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4);
+  margin-top: var(--s5); padding-top: var(--s4); border-top: 1px dashed var(--line-strong);
+}
+.member-card__stat-value { font-family: var(--font-display); font-size: 34px; font-weight: 600; color: var(--gold); line-height: 1; }
+.member-card__stat-label { margin-top: 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.member-card__foot {
+  display: flex; justify-content: space-between; gap: var(--s3);
+  margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line);
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.range { width: 100%; accent-color: var(--gold); height: 28px; cursor: pointer; }
+@media (max-width: 900px) {
+  .pengaturan { grid-template-columns: 1fr; }
+  .member-card { position: static; }
+}
