@@ -43,13 +43,13 @@ export function starState(rating, star) {
 }
 
 /**
- * Label rating untuk manusia: "7,5 dari 10" gaya bintang, atau null.
- * Nilai database 7 ditampilkan 3,5 bintang.
+ * Label rating satu bahasa skala dengan hero: "9 dari 10", atau null.
+ * Setengah bintang = 1 poin, jadi nilai database tampil apa adanya.
  * @param {number|null|undefined} rating
  * @returns {string|null}
  */
 export function ratingStarLabel(rating) {
   if (rating == null || !Number.isFinite(rating)) return null;
-  const stars = Math.min(10, Math.max(0, rating)) / 2;
-  return `${String(stars).replace('.', ',')} dari 5 bintang`;
+  const value = Math.min(10, Math.max(0, Math.round(rating)));
+  return `${value} dari 10`;
 }

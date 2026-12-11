@@ -285,36 +285,49 @@ export async function initDetail(main, redirect) {
       </div>
 
       <aside class="arsip-panel" aria-label="Arsipku">
-        <p class="eyebrow">Arsipku</p>
-        <div class="field">
-          <span>Status</span>
-          <div class="filter-chips" id="status-chips" role="group" aria-label="Status">
+        <div class="arsip-panel__head">
+          <p class="eyebrow">Arsipku</p>
+          <span class="arsip-panel__no">${escapeHtml(TYPE_LABEL[t.type] ?? t.type)}${t.year == null ? '' : ` · ${t.year}`}</span>
+        </div>
+
+        <div class="arsip-group">
+          <div class="arsip-group__head"><span>Status</span></div>
+          <div class="filter-chips arsip-status" id="status-chips" role="group" aria-label="Status">
             ${STATUS_OPTIONS.map(([value, label]) =>
               `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="${t.status === value}">${escapeHtml(label)}</button>`
             ).join('')}
           </div>
         </div>
 
-        <div class="field">
-          <span>Rating kamu</span>
-          <div class="stars" role="group" aria-label="Rating bintang, klik separuh bintang untuk setengah">
-            ${STARS.map((n) =>
-              `<button class="star" type="button" data-star="${n}" data-state="${starState(t.rating, n)}" aria-pressed="${starState(t.rating, n) !== 'empty'}" aria-label="${n} bintang, separuh kiri setengah">★</button>`
-            ).join('')}
-            <span class="muted" id="star-label">${escapeHtml(ratingStarLabel(t.rating) ?? 'Belum dinilai')}</span>
+        <div class="arsip-group">
+          <div class="arsip-group__head">
+            <span>Rating kamu</span>
+            <span class="arsip-rating__value" id="star-label">${escapeHtml(ratingStarLabel(t.rating) ?? 'Belum dinilai')}</span>
+          </div>
+          <div class="arsip-rating">
+            <div class="stars" role="group" aria-label="Rating skala 10, klik separuh bintang untuk nilai ganjil">
+              ${STARS.map((n) =>
+                `<button class="star" type="button" data-star="${n}" data-state="${starState(t.rating, n)}" aria-pressed="${starState(t.rating, n) !== 'empty'}" aria-label="Nilai ${n * 2 - 1} atau ${n * 2} dari 10, separuh kiri ${n * 2 - 1}">★</button>`
+              ).join('')}
+            </div>
             <button class="stars__clear" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
           </div>
+          <p class="arsip-hint">Setengah bintang = 1 poin, skala 1 sampai 10.</p>
         </div>
 
         ${
           t.type === 'series'
-            ? `<div class="stack">
-                <div class="row detail__progress">
+            ? `<div class="arsip-group">
+                <div class="arsip-group__head">
+                  <span>Progres</span>
+                  ${t.total_seasons == null ? '' : `<span class="arsip-group__meta">dari ${t.total_seasons} season</span>`}
+                </div>
+                <div class="arsip-progress">
                   <div class="field">
                     <label for="season">Season</label>
                     <div class="stepper">
                       <button type="button" data-step="season:-1" aria-label="Kurangi season">−</button>
-                      <input class="input" id="season" type="number" min="0" inputmode="numeric" value="${t.current_season ?? ''}">
+                      <input class="input" id="season" type="number" min="0" inputmode="numeric" value="${t.current_season ?? ''}" placeholder="0">
                       <button type="button" data-step="season:1" aria-label="Tambah season">+</button>
                     </div>
                   </div>
@@ -322,21 +335,22 @@ export async function initDetail(main, redirect) {
                     <label for="episode">Episode</label>
                     <div class="stepper">
                       <button type="button" data-step="episode:-1" aria-label="Kurangi episode">−</button>
-                      <input class="input" id="episode" type="number" min="0" inputmode="numeric" value="${t.current_episode ?? ''}">
+                      <input class="input" id="episode" type="number" min="0" inputmode="numeric" value="${t.current_episode ?? ''}" placeholder="0">
                       <button type="button" data-step="episode:1" aria-label="Tambah episode">+</button>
                     </div>
                   </div>
-                  ${t.total_seasons == null ? '' : `<span class="muted">dari ${t.total_seasons} season</span>`}
                 </div>
                 <button class="btn detail__plus js-plus-episode" type="button">+1 episode</button>
               </div>`
             : ''
         }
 
-        <div class="field">
-          <label for="notes">Catatan</label>
+        <div class="arsip-group">
+          <div class="arsip-group__head">
+            <label for="notes">Catatan</label>
+            <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
+          </div>
           <textarea class="textarea" id="notes" placeholder="Tulis kesanmu, tersimpan otomatis…">${escapeHtml(t.notes ?? '')}</textarea>
-          <span class="notes-status" id="notes-status" role="status" aria-live="polite"></span>
         </div>
 
         <div class="arsip-panel__foot">

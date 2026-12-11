@@ -1,7 +1,10 @@
 import { listTitles } from '../titles.js';
 import { summarize } from '../logic/stats.js';
 import { formatAverageRating } from '../logic/saran.js';
-import { isSoundOn, setSoundOn, playProjectorClick } from '../ui/sound.js';
+import { titlesToCsv, titlesToJson } from '../logic/export.js';
+import { escapeHtml } from '../logic/escape.js';
+import { isSoundOn, setSoundOn, getSoundVolume, setSoundVolume, playProjectorClick } from '../ui/sound.js';
+import { isReduceMotion, setReduceMotion } from '../ui/motion.js';
 
 const COUNTRIES = [
   ['ID', 'Indonesia'],
@@ -14,67 +17,112 @@ const COUNTRIES = [
   ['KR', 'Korea Selatan'],
 ];
 
+function download(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
- * Pengaturan sebagai kartu anggota arsip: tiket profil, ringkasan arsip
- * dari data asli, dan catatan sumber data. Perilaku simpan dipertahankan.
+ * Pengaturan dua kolom: kiri kartu anggota arsip visual berisi nama,
+ * email sesi, stempel, dan statistik ringkas; kanan formulir profil,
+ * preferensi perangkat, ekspor arsip, dan sumber data.
  * @param {HTMLElement} main
  * @param {{getProfile: Function, updateProfile: Function, redirect: Function,
- *   listTitles?: Function}} deps
+ *   email?: string|null, listTitles?: Function}} deps
  */
-export function initPengaturan(main, { getProfile, updateProfile, redirect, listTitles: listTitlesDep }) {
+export function initPengaturan(main, { getProfile, updateProfile, redirect, email = null, listTitles: listTitlesDep }) {
   main.innerHTML = `
     <div class="page-head page-head--title"><div><p class="eyebrow">Akun · Profil</p><h1>Kartu anggota <em>arsip</em></h1></div></div>
-    <div class="stack stack--lg pengaturan">
-      <form class="card ticket stack" id="settings-form">
-        <div class="pengaturan__head">
-          <div>
-            <p class="eyebrow">Profil</p>
-            <h2 id="pengaturan-nama">Pengaturan</h2>
-          </div>
+    <div class="pengaturan">
+      <aside class="member-card" aria-label="Kartu anggota arsip">
+        <div class="member-card__top">
+          <span class="member-card__brand">Rewind<b>.</b></span>
           <span class="stamp stamp--done">Anggota</span>
         </div>
-        <div class="field">
-          <label for="display-name">Nama tampilan</label>
-          <input class="input" id="display-name" type="text" placeholder="[Nama]">
+        <p class="eyebrow">Pemilik arsip</p>
+        <h2 class="member-card__name" id="pengaturan-nama">Pengaturan</h2>
+        ${email ? `<p class="member-card__email">${escapeHtml(email)}</p>` : ''}
+        <p class="member-card__tagline">Arsip tontonanmu, bukan daftar tontonan orang lain.</p>
+        <div class="member-card__stats" id="pengaturan-stats" hidden></div>
+        <div class="member-card__foot">
+          <span>Arsip pribadi</span><span id="member-country">Indonesia</span>
         </div>
-        <div class="field">
-          <label for="country">Negara tempat nonton</label>
-          <select class="select" id="country">
-            ${COUNTRIES.map(([code, name]) => `<option value="${code}">${name} (${code})</option>`).join('')}
-          </select>
-          <span class="muted">Dipakai untuk menampilkan tempat nonton.</span>
-        </div>
-        <div class="field">
-          <label class="sound-toggle">
-            <input type="checkbox" id="sound-toggle">
-            <span>Efek suara</span>
-          </label>
-          <span class="muted">Ketuk proyektor, kertas arsip, dan denting emas yang sangat pelan di setiap aksi. Pilihan tersimpan di perangkat ini.</span>
-        </div>
-        <p class="form-error" id="settings-error" role="alert" hidden></p>
-        <div><button class="btn" id="settings-save" type="submit">Simpan</button></div>
-      </form>
+      </aside>
 
-      <section id="pengaturan-ringkasan" hidden>
-        <div class="saran-head"><h2>Arsipmu sejauh ini</h2><span class="mono">Ringkasan</span></div>
-        <div class="stats" id="pengaturan-stats"></div>
-      </section>
+      <div class="pengaturan__main stack stack--lg">
+        <form class="card ticket stack" id="settings-form">
+          <div class="pengaturan__head">
+            <div>
+              <p class="eyebrow">Profil</p>
+              <h2>Pengaturan</h2>
+            </div>
+          </div>
+          <div class="field">
+            <label for="display-name">Nama tampilan</label>
+            <input class="input" id="display-name" type="text" placeholder="[Nama]">
+          </div>
+          <div class="field">
+            <label for="country">Negara tempat nonton</label>
+            <select class="select" id="country">
+              ${COUNTRIES.map(([code, name]) => `<option value="${code}">${name} (${code})</option>`).join('')}
+            </select>
+            <span class="muted">Dipakai untuk menampilkan tempat nonton.</span>
+          </div>
+          <p class="form-error" id="settings-error" role="alert" hidden></p>
+          <div><button class="btn" id="settings-save" type="submit">Simpan</button></div>
+        </form>
 
-      <section class="pengaturan__sumber">
-        <div class="saran-head"><h2>Sumber data</h2><span class="mono">Catatan arsip</span></div>
-        <div class="scores__row">
-          <div>
-            <p class="scores__src">TMDB</p>
-            <p class="scores__det">Pencarian judul, poster, sinopsis, dan saran film. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <section class="card ticket stack" aria-label="Preferensi perangkat">
+          <div class="pengaturan__head"><div><p class="eyebrow">Perangkat ini</p><h2>Suara &amp; animasi</h2></div></div>
+          <div class="field">
+            <label class="sound-toggle">
+              <input type="checkbox" id="sound-toggle">
+              <span>Efek suara</span>
+            </label>
+            <span class="muted">Ketuk proyektor, kertas arsip, dan denting emas di setiap aksi. Pilihan tersimpan di perangkat ini.</span>
           </div>
-        </div>
-        <div class="scores__row">
-          <div>
-            <p class="scores__src">MDBList + Zapi</p>
-            <p class="scores__det">Panel Skor Lengkap di halaman detail: IMDb, Rotten Tomatoes, Metacritic, dan Letterboxd, terutama dari MDBList dengan Zapi sebagai cadangan.</p>
+          <div class="field">
+            <label for="sound-volume">Volume efek suara <span class="mono" id="sound-volume-value"></span></label>
+            <input class="range" id="sound-volume" type="range" min="0" max="100" step="5">
           </div>
-        </div>
-      </section>
+          <div class="field">
+            <label class="sound-toggle">
+              <input type="checkbox" id="motion-toggle">
+              <span>Kurangi animasi</span>
+            </label>
+            <span class="muted">Mematikan marquee poster, transisi, dan gerakan dekoratif. Bawaannya mengikuti pengaturan sistemmu.</span>
+          </div>
+        </section>
+
+        <section class="card ticket stack" aria-label="Ekspor arsip">
+          <div class="pengaturan__head"><div><p class="eyebrow">Datamu, milikmu</p><h2>Ekspor arsip</h2></div></div>
+          <p class="muted" id="export-note">Memuat koleksimu…</p>
+          <div class="row">
+            <button class="btn" id="export-json" type="button" disabled>Unduh JSON</button>
+            <button class="btn btn--ghost" id="export-csv" type="button" disabled>Unduh CSV</button>
+          </div>
+        </section>
+
+        <section class="pengaturan__sumber">
+          <div class="saran-head"><h2>Sumber data</h2><span class="mono">Catatan arsip</span></div>
+          <div class="scores__row">
+            <div>
+              <p class="scores__src">TMDB</p>
+              <p class="scores__det">Pencarian judul, poster, sinopsis, dan saran film. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+            </div>
+          </div>
+          <div class="scores__row">
+            <div>
+              <p class="scores__src">MDBList + Zapi</p>
+              <p class="scores__det">Panel Skor Lengkap di halaman detail: IMDb, Rotten Tomatoes, Metacritic, dan Letterboxd, terutama dari MDBList dengan Zapi sebagai cadangan.</p>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   `;
 
@@ -84,47 +132,84 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, list
   const errorEl = main.querySelector('#settings-error');
   const saveBtn = main.querySelector('#settings-save');
   const namaHead = main.querySelector('#pengaturan-nama');
+  const memberCountry = main.querySelector('#member-country');
   const soundToggle = main.querySelector('#sound-toggle');
-  if (soundToggle) {
-    soundToggle.checked = isSoundOn();
-    soundToggle.addEventListener('change', () => {
-      setSoundOn(soundToggle.checked);
-      if (soundToggle.checked) playProjectorClick();
-    });
+  const volumeEl = main.querySelector('#sound-volume');
+  const volumeValue = main.querySelector('#sound-volume-value');
+  const motionToggle = main.querySelector('#motion-toggle');
+
+  soundToggle.checked = isSoundOn();
+  soundToggle.addEventListener('change', () => {
+    setSoundOn(soundToggle.checked);
+    if (soundToggle.checked) playProjectorClick();
+  });
+
+  volumeEl.value = String(getSoundVolume());
+  volumeValue.textContent = `${volumeEl.value}%`;
+  volumeEl.addEventListener('input', () => {
+    volumeValue.textContent = `${setSoundVolume(Number(volumeEl.value))}%`;
+  });
+  volumeEl.addEventListener('change', () => {
+    if (isSoundOn()) playProjectorClick();
+  });
+
+  motionToggle.checked = isReduceMotion();
+  motionToggle.addEventListener('change', () => setReduceMotion(motionToggle.checked));
+
+  function syncCountry() {
+    const found = COUNTRIES.find(([c]) => c === countryEl.value);
+    if (found && memberCountry) memberCountry.textContent = found[1];
   }
+  countryEl.addEventListener('change', syncCountry);
 
   getProfile()
     .then((p) => {
       nameEl.value = p.display_name ?? '';
       if (p.display_name) namaHead.textContent = p.display_name;
       if (COUNTRIES.some(([c]) => c === p.country)) countryEl.value = p.country;
+      syncCountry();
     })
     .catch((err) => {
       if (err && err.status === 401) redirect('login.html');
     });
 
+  let titles = null;
   (listTitlesDep ?? listTitles)()
-    .then((titles) => {
+    .then((loaded) => {
+      titles = loaded;
       const { byStatus, averageRating } = summarize(titles);
       const average = formatAverageRating(averageRating);
       const cells = [
         [titles.length, 'Judul di arsip'],
         [byStatus.selesai, 'Tamat'],
         [byStatus.sedang_ditonton, 'Sedang jalan'],
+        [average == null ? '–' : `${average}/10`, 'Rata-rata rating'],
       ];
-      if (average != null) cells.push([average, 'Rata-rata rating kamu']);
-      main.querySelector('#pengaturan-stats').innerHTML = cells
+      const statsEl = main.querySelector('#pengaturan-stats');
+      statsEl.innerHTML = cells
         .map(([value, label]) => `
-          <div class="stat">
-            <div class="stat__value">${value}</div>
-            <div class="stat__label">${label}</div>
+          <div class="member-card__stat">
+            <div class="member-card__stat-value">${value}</div>
+            <div class="member-card__stat-label">${label}</div>
           </div>`)
         .join('');
-      main.querySelector('#pengaturan-ringkasan').hidden = false;
+      statsEl.hidden = false;
+      main.querySelector('#export-note').textContent =
+        `${titles.length} judul siap diekspor, lengkap dengan status, rating /10, progres, dan catatanmu.`;
+      main.querySelector('#export-json').disabled = false;
+      main.querySelector('#export-csv').disabled = false;
     })
     .catch(() => {
-      // Ringkasan murni pengayaan; form pengaturan tetap jalan tanpanya.
+      main.querySelector('#export-note').textContent = 'Koleksi gagal dimuat, ekspor belum tersedia. Muat ulang halaman untuk mencoba lagi.';
     });
+
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  main.querySelector('#export-json').addEventListener('click', () => {
+    if (titles) download(`rewind-arsip-${stamp()}.json`, titlesToJson(titles), 'application/json');
+  });
+  main.querySelector('#export-csv').addEventListener('click', () => {
+    if (titles) download(`rewind-arsip-${stamp()}.csv`, titlesToCsv(titles), 'text/csv');
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -136,6 +221,7 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, list
         country: countryEl.value,
       });
       if (nameEl.value.trim()) namaHead.textContent = nameEl.value.trim();
+      syncCountry();
       saveBtn.textContent = 'Tersimpan';
       setTimeout(() => { saveBtn.textContent = 'Simpan'; }, 1500);
     } catch (err) {

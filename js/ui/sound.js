@@ -36,8 +36,10 @@ import {
   canStartSound,
   pruneVoices,
 } from '../logic/sound.js';
+import { resolveVolume, volumeGain } from '../logic/prefs.js';
 
 export const SOUND_KEY = 'rewind:suara-proyektor';
+export const VOLUME_KEY = 'rewind:volume-suara';
 
 export function isSoundOn() {
   try {
@@ -45,6 +47,17 @@ export function isSoundOn() {
   } catch {
     return false;
   }
+}
+
+export function getSoundVolume() {
+  try { return resolveVolume(localStorage.getItem(VOLUME_KEY)); } catch { return 75; }
+}
+
+export function setSoundVolume(volume) {
+  const value = resolveVolume(volume);
+  try { localStorage.setItem(VOLUME_KEY, String(value)); } catch { /* abaikan */ }
+  if (master) master.gain.value = volumeGain(value);
+  return value;
 }
 
 export function setSoundOn(on) {
@@ -75,7 +88,7 @@ function ensureCtx() {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
-      master.gain.value = 1;
+      master.gain.value = volumeGain(getSoundVolume());
       // Kompresor hanya sebagai pengaman puncak tumpukan: ambang
       // tinggi dan rasio ringan supaya klik pertama tidak ditekan
       // dan volume tidak memompa (pumping) saat spam.

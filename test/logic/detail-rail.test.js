@@ -24,7 +24,9 @@ test('ratingToStars dan starState memecah nilai ganjil jadi setengah', () => {
   assert.equal(starState(7, 4), 'half');
   assert.equal(starState(7, 5), 'empty');
   assert.equal(starState(null, 1), 'empty');
-  assert.equal(ratingStarLabel(7), '3,5 dari 5 bintang');
+  assert.equal(ratingStarLabel(7), '7 dari 10');
+  assert.equal(ratingStarLabel(9), '9 dari 10');
+  assert.equal(ratingStarLabel(10), '10 dari 10');
   assert.equal(ratingStarLabel(null), null);
 });
 
