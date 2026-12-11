@@ -26,7 +26,7 @@
   --accent: var(--gold);
   --accent-text: #0A0A0C;
   --chip: transparent;
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px;

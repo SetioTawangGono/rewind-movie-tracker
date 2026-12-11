@@ -87,7 +87,7 @@ export async function drawShareCard(t, scores) {
   y += 26;
 
   ctx.fillStyle = WARM;
-  ctx.font = '700 68px Fraunces, Georgia, serif';
+  ctx.font = '700 72px Newsreader, Georgia, serif';
   const titleLines = wrapText(ctx, model.title, W - pad * 2, 2);
   for (const line of titleLines) {
     y += 76;
@@ -112,7 +112,7 @@ export async function drawShareCard(t, scores) {
     ctx.fillText(row.label.toUpperCase(), rowX, y);
     ctx.textAlign = 'right';
     ctx.fillStyle = GOLD;
-    ctx.font = '700 44px Fraunces, Georgia, serif';
+    ctx.font = '600 47px Newsreader, Georgia, serif';
     ctx.fillText(row.value, rowX + rowW, y + 6);
     y += 20;
   }
@@ -121,7 +121,7 @@ export async function drawShareCard(t, scores) {
     y += 28;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#D6D0C4';
-    ctx.font = 'italic 500 34px Fraunces, Georgia, serif';
+    ctx.font = 'italic 500 36px Newsreader, Georgia, serif';
     for (const line of wrapText(ctx, `“${model.notes}”`, W - pad * 2 - 80, 3)) {
       y += 46;
       ctx.fillText(line, W / 2, y);
@@ -131,7 +131,7 @@ export async function drawShareCard(t, scores) {
   // Logo bawah.
   ctx.textAlign = 'center';
   ctx.fillStyle = WARM;
-  ctx.font = '700 44px Fraunces, Georgia, serif';
+  ctx.font = '600 47px Newsreader, Georgia, serif';
   const logo = 'Rewind';
   const logoW = ctx.measureText(logo).width;
   ctx.fillText(logo, W / 2 - 10, H - 64);

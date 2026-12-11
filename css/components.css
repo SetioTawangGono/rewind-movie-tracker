@@ -12,10 +12,10 @@
   display: flex; align-items: center; gap: var(--s4);
 }
 .brand {
-  font-family: var(--font-display); font-weight: 900; font-size: 30px;
+  font-family: var(--font-display); font-weight: 700; font-size: 32px;
   line-height: 1; text-decoration: none; letter-spacing: -0.01em; white-space: nowrap;
 }
-.brand b { color: var(--stamp); font-weight: 900; }
+.brand b { color: var(--stamp); font-weight: 700; }
 .topbar__nav { display: flex; gap: var(--s4); margin-left: auto; align-items: center; }
 .nav-link {
   font-family: var(--font-mono); font-size: 12px; font-weight: 600;
@@ -93,7 +93,7 @@
 }
 .stat { padding: var(--s3) var(--s2); text-align: center; }
 .stat + .stat { border-left: 1px solid var(--line); }
-.stat__value { font-family: var(--font-display); font-weight: 900; font-size: 36px; line-height: 1; }
+.stat__value { font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1; }
 .stat__label {
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--text-muted); margin-top: var(--s2);
@@ -122,7 +122,7 @@
 .hero-continue:hover { border-color: var(--line-strong); }
 .hero-continue .stamp { position: absolute; top: var(--s3); right: var(--s3); }
 .hero-continue__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); min-width: 0; }
-.hero-continue__title { font-family: var(--font-display); font-weight: 900; font-size: 36px; line-height: 1.05; }
+.hero-continue__title { font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1.05; }
 .hero-continue__meta { color: var(--text-muted); font-size: 14px; }
 .progress { width: 100%; max-width: 420px; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--stamp); border-radius: 999px; }
@@ -142,7 +142,7 @@
   background: var(--line);
 }
 .continue-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
-.continue-card__title { font-family: var(--font-display); font-weight: 700; font-size: 20px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.continue-card__title { font-family: var(--font-display); font-weight: 600; font-size: 21px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .continue-card__meta { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; color: var(--text-muted); font-size: 14px; }
 .continue-card .btn { flex-shrink: 0; padding: var(--s2) var(--s3); }
 
@@ -154,14 +154,14 @@
 .poster-card:hover .clip { transform: rotate(0deg) translateY(-4px); }
 .poster-card__img { aspect-ratio: 2/3; width: 100%; object-fit: cover; background: var(--line); }
 .poster-card__body { padding: var(--s2) 2px 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
-.poster-card__title { font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.15; }
+.poster-card__title { font-family: var(--font-display); font-weight: 600; font-size: 19px; line-height: 1.15; }
 .poster-card__meta { display: flex; gap: var(--s3); color: var(--text-muted); font-size: 14px; font-family: var(--font-mono); }
 .empty {
   text-align: center; padding: var(--s7) var(--s3); color: var(--ink-soft);
   display: flex; flex-direction: column; gap: var(--s3); align-items: center;
   border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface);
 }
-.empty p { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0; }
+.empty p { font-family: var(--font-display); font-size: 26px; font-weight: 600; margin: 0; }
 
 /* --- Tabel arsip bernomor --- */
 .table-wrap { overflow-x: auto; }
@@ -242,7 +242,7 @@
 .ticket__perf::after { right: calc(-1 * var(--s4) - 11px); }
 .detail__side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; align-items: flex-start; }
 .detail__rating-big { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
-.detail__rating-big-value { font-family: var(--font-display); font-size: 48px; font-weight: 900; line-height: 1; color: var(--stamp-text); }
+.detail__rating-big-value { font-family: var(--font-display); font-size: 52px; font-weight: 600; line-height: 1; color: var(--stamp-text); }
 .detail__rating-big-label { color: var(--text-muted); font-size: 14px; }
 .detail__avail {
   background: var(--surface); border: 1px solid var(--line);
@@ -271,7 +271,7 @@
 a.scores__src:hover { color: var(--stamp-text); text-decoration: underline; }
 .scores__det { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
 .scores__value {
-  font-family: var(--font-display); font-size: 30px; font-weight: 900;
+  font-family: var(--font-display); font-size: 32px; font-weight: 600;
   line-height: 1; white-space: nowrap; color: var(--ink);
 }
 .scores__value small {
@@ -299,7 +299,7 @@ a.scores__src:hover { color: var(--stamp-text); text-decoration: underline; }
   padding: var(--s4) var(--s2); border-bottom: 1px solid var(--line-strong);
   align-items: baseline;
 }
-.feature-row__no { font-family: var(--font-display); font-weight: 900; font-size: 30px; color: var(--stamp-text); }
+.feature-row__no { font-family: var(--font-display); font-weight: 700; font-size: 30px; color: var(--stamp-text); }
 .feature-row h3 { margin: 0; font-size: 24px; }
 .feature-row p { margin: 0; color: var(--ink-soft); }
 
@@ -420,7 +420,7 @@ a.scores__src:hover { color: var(--stamp-text); text-decoration: underline; }
 .tambah-manual__head { display: flex; flex-direction: column; gap: var(--s1); }
 .tambah-manual__head .eyebrow { margin: 0; }
 .tambah-manual__title {
-  font-family: var(--font-display); font-weight: 900; font-size: 26px; line-height: 1.1;
+  font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.1;
 }
 .tambah-manual summary:hover .tambah-manual__title { color: var(--stamp-text); }
 .tambah-manual__sub { color: var(--text-muted); font-size: 14px; }
@@ -508,7 +508,7 @@ a.scores__src:hover { color: var(--stamp-text); text-decoration: underline; }
 .tambah-manual__clip .clip__cap { display: block; }
 .tambah-manual__stamp { position: absolute; top: var(--s3); right: var(--s3); }
 .tambah-manual__preview-title {
-  font-family: var(--font-display); font-weight: 900; font-size: 24px; line-height: 1.1;
+  font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1;
   margin: var(--s2) 0 0; overflow-wrap: anywhere;
 }
 .tambah-manual__genres { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -817,7 +817,7 @@ a.scores__src:hover { color: var(--gold); }
   animation: splash-out var(--dur-slow) var(--ease-in) 0.75s both;
 }
 .splash__logo {
-  font-family: var(--font-display); font-weight: 900; font-size: 44px;
+  font-family: var(--font-display); font-weight: 600; font-size: 48px;
   line-height: 1; color: var(--text-warm); letter-spacing: -0.01em;
   animation: splash-pulse 1.6s ease-in-out infinite;
 }
@@ -1387,7 +1387,7 @@ body.focus-mode .detail__side { align-items: stretch; }
   font-family: var(--font-mono); font-size: 10px; font-weight: 600;
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
 }
-.hero-score b { font-family: var(--font-display); font-size: 28px; font-weight: 900; line-height: 1; color: var(--text-warm); }
+.hero-score b { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; color: var(--text-warm); }
 .hero-score b i { font-style: normal; font-family: var(--font-body); font-size: 13px; font-weight: 400; color: var(--text-muted); }
 .hero-score--mine b { color: var(--gold); }
 .detail-hero__actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s3); }
@@ -1418,7 +1418,7 @@ body.focus-mode .detail__side { align-items: stretch; }
 }
 .cast-card__initial {
   display: grid; place-items: center;
-  font-family: var(--font-display); font-size: 44px; font-weight: 900; color: var(--gold);
+  font-family: var(--font-display); font-size: 48px; font-weight: 600; color: var(--gold);
 }
 .cast-card__name { font-weight: 700; font-size: 14px; line-height: 1.2; color: var(--text-warm); }
 .cast-card__char { font-size: 12px; color: var(--text-muted); line-height: 1.25; }

@@ -13,10 +13,10 @@ body {
 }
 
 /* Skala font 12/14/16/18/20/24/30/36/48 */
-h1, h2, h3 { font-family: var(--font-display); line-height: 1.08; margin: 0 0 var(--s2); font-weight: 900; }
-h1 { font-size: 36px; letter-spacing: -0.01em; }
-h2 { font-size: 24px; }
-h3 { font-size: 18px; }
+h1, h2, h3 { font-family: var(--font-display); font-optical-sizing: auto; line-height: 1.05; margin: 0 0 var(--s2); font-weight: 600; }
+h1 { font-size: 38px; letter-spacing: -0.01em; }
+h2 { font-size: 26px; }
+h3 { font-size: 20px; }
 p { margin: 0 0 var(--s3); }
 
 a { color: inherit; }
@@ -45,7 +45,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--stamp-text);
   margin: 0 0 var(--s2);
 }
-.headline { font-size: 48px; max-width: 14ch; }
+.headline { font-size: 52px; max-width: 14ch; }
 .headline em { font-style: italic; color: var(--stamp-text); }
 
 .muted { color: var(--text-muted); }
@@ -56,6 +56,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 @media (max-width: 640px) {
   .app__main { padding: var(--s4) var(--s3) var(--s6); }
-  h1 { font-size: 30px; }
-  .headline { font-size: 36px; }
+  h1 { font-size: 32px; }
+  .headline { font-size: 38px; }
 }
