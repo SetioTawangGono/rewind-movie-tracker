@@ -1732,7 +1732,7 @@ button.rail-card__title:hover { color: var(--gold); }
   animation: preview-fade var(--dur) var(--ease-out);
 }
 .preview {
-  position: relative; width: min(980px, 100%); max-height: calc(100dvh - 2 * var(--s4));
+  position: relative; width: min(1080px, 100%); max-height: calc(100dvh - 2 * var(--s4));
   background: #0E0E10; border: 1px solid rgba(228,192,99,0.32);
   border-radius: var(--radius-lg); overflow: hidden;
   box-shadow: 0 40px 100px rgba(0,0,0,0.7);
@@ -1780,15 +1780,35 @@ button.rail-card__title:hover { color: var(--gold); }
   border: 1px solid rgba(228,192,99,0.5); border-radius: 999px; padding: 8px 14px;
 }
 .preview__hint { font-size: 13px; color: var(--text-muted); }
+/* Satu kolom penuh: sinopsis, panel skor/ketersediaan sebaris, pemeran, trailer.
+   Tidak ada kolom kanan yang bisa kosong melompong. */
 .preview__layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--s5); align-items: start; padding: var(--s5);
+  display: flex; flex-direction: column; gap: var(--s5);
+  padding: var(--s5);
 }
-.preview__main { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
 .preview__overview { font-size: 17px; line-height: 1.65; color: var(--ink-soft); margin: 0; }
-.preview__aside { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
-.preview__aside .detail-card { padding: var(--s4); }
-.preview__aside .scores { border-top: 1px solid var(--line); }
+.preview__panels {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--s4); align-items: stretch;
+}
+.preview__panels:not(:has(> :not([hidden]))) { display: none; }
+.preview__panels .detail-card { padding: var(--s4); margin: 0; }
+.preview__panel-stack { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.preview__meta-list { margin: 0; display: flex; flex-direction: column; }
+.preview__meta-list > div {
+  display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--s3);
+  padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline;
+}
+.preview__meta-list > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.preview__meta-list dt {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
+}
+.preview__meta-list dd { margin: 0; font-weight: 600; color: var(--text-warm); }
+.preview__panels .scores { border-top: 1px solid var(--line); }
+.preview .cast-card { flex: 1 0 120px; max-width: 168px; }
+.preview .cast-card img, .preview .cast-card__initial { width: 100%; }
+.preview .trailer { width: 100%; }
 @keyframes preview-fade { from { opacity: 0; } }
 @keyframes preview-in { from { opacity: 0; transform: translateY(14px) scale(0.99); } }
 @media (max-width: 760px) {
@@ -1808,7 +1828,9 @@ button.rail-card__title:hover { color: var(--gold); }
   .preview__scores { grid-area: scores; margin: var(--s2) 0 0; }
   .preview__actions { grid-area: actions; }
   .preview__archive { width: 100%; }
-  .preview__layout { grid-template-columns: 1fr; padding: var(--s4); gap: var(--s4); }
+  .preview__layout { padding: var(--s4); gap: var(--s4); }
+  .preview__panels { grid-template-columns: 1fr; }
+  .preview .cast-card { flex-basis: 104px; max-width: 128px; }
   .preview__scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--s4); }
 }
 @media (prefers-reduced-motion: reduce) {
