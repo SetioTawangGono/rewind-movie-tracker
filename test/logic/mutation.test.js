@@ -68,3 +68,50 @@ test('autosave catatan serial: save lambat tidak ditimpa save berikutnya', async
   await autosave.flush();
   assert.deepEqual(order, ['a', 'ab']);
 });
+
+test('audit undo beruntun: 5 +1 +1 lalu undo ke 6 tersimpan 6, bukan tertinggal 5', async () => {
+  let ui = 5;
+  let db = 5;
+  const saver = createOptimisticSaver({
+    delay: 20,
+    save: async (v) => { db = v; },
+    rollback: (v) => { ui = v; },
+  });
+  ui = 6; saver.schedule(6, 5);
+  ui = 7; saver.schedule(7, 6);
+  ui = 6;
+  assert.equal(await saver.undoTo(6, 7), true);
+  await saver.settle();
+  assert.equal(ui, 6);
+  assert.equal(db, 6);
+});
+
+test('undo ke nilai awal rangkaian cukup membatalkan, tanpa simpan', async () => {
+  const saved = [];
+  const saver = createOptimisticSaver({
+    delay: 20,
+    save: async (v) => saved.push(v),
+    rollback: () => {},
+  });
+  saver.schedule(6, 5);
+  saver.schedule(7, 6);
+  assert.equal(await saver.undoTo(5, 7), true);
+  await saver.settle();
+  assert.deepEqual(saved, []);
+});
+
+test('barrier hapus: tugas sesudah barrier ditolak, tugas sebelum tetap jalan', async () => {
+  const order = [];
+  const queue = createSerialQueue();
+  const before = queue.enqueue(async () => { order.push('sebelum'); });
+  const barrier = queue.enqueueBarrier(async () => { order.push('hapus'); });
+  await assert.rejects(queue.enqueue(async () => { order.push('sesudah'); }), /queue_closed/);
+  await Promise.all([before, barrier]);
+  assert.deepEqual(order, ['sebelum', 'hapus']);
+});
+
+test('antrean timeout: tugas menggantung ditolak dan tugas berikutnya jalan', async () => {
+  const queue = createSerialQueue({ timeoutMs: 20 });
+  await assert.rejects(queue.enqueue(() => new Promise(() => {})), /mutation_timeout/);
+  assert.equal(await queue.enqueue(async () => 7), 7);
+});

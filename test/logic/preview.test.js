@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ownedByTmdb, previewAction, isPreviewStatus } from '../../js/logic/preview.js';
+import { ownedByTmdb, ownedKey, previewAction, isPreviewStatus } from '../../js/logic/preview.js';
 
 const owned = ownedByTmdb([
-  { id: 'arsip-1', tmdb_id: 496243 },
-  { id: 'manual-1', tmdb_id: null },
-  { id: 'arsip-2', tmdb_id: 1396 },
+  { id: 'arsip-1', tmdb_id: 496243, type: 'film' },
+  { id: 'manual-1', tmdb_id: null, type: 'film' },
+  { id: 'arsip-2', tmdb_id: 1396, type: 'series' },
 ]);
 
 test('ownedByTmdb hanya memetakan judul TMDB ber-id arsip', () => {
-  assert.equal(owned.get(496243), 'arsip-1');
+  assert.equal(owned.get(ownedKey('film', 496243)), 'arsip-1');
   assert.equal(owned.size, 2);
   assert.equal(ownedByTmdb(null).size, 0);
 });
@@ -53,4 +53,10 @@ test('status awal pratinjau terbatas tiga pilihan masuk akal', () => {
   assert.equal(isPreviewStatus('selesai'), true);
   assert.equal(isPreviewStatus('dihentikan'), false);
   assert.equal(isPreviewStatus('ngawur'), false);
+});
+
+test('film dan series dengan tmdb_id sama tidak tertukar kepemilikannya', () => {
+  const map = ownedByTmdb([{ id: 'film-7', tmdb_id: 7, type: 'film' }]);
+  assert.deepEqual(previewAction({ tmdb_id: 7, type: 'film' }, map), { kind: 'archive', id: 'film-7' });
+  assert.deepEqual(previewAction({ tmdb_id: 7, type: 'series' }, map), { kind: 'preview', tmdb_id: 7, type: 'series' });
 });

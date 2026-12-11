@@ -105,20 +105,28 @@ export function createRateLimiter({ limit = 60, windowMs = 60_000, now = () => D
   };
 }
 
-/** IP klien dari header proxy umum; ambil hop pertama x-forwarded-for. */
+/**
+ * IP klien dari header proxy. Header khusus platform (cf-connecting-ip,
+ * x-real-ip) lebih tepercaya daripada x-forwarded-for kiriman klien;
+ * untuk x-forwarded-for ambil hop TERAKHIR (ditambahkan proxy terdekat),
+ * bukan hop pertama yang bisa dipalsukan pengirim. Tetap tidak bisa
+ * dibuktikan dari kode saja apakah gateway Supabase menimpa header ini;
+ * itu wajib diverifikasi live sebelum rate limit dianggap anti-palsu.
+ */
 export function clientIpFromHeaders(headers) {
   const read = (name) => {
     if (!headers) return null;
     if (typeof headers.get === 'function') return headers.get(name);
     return headers[name] ?? headers[name.toLowerCase()] ?? null;
   };
-  const forwarded = read('x-forwarded-for');
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim().slice(0, 128) || 'unknown';
-  }
   for (const name of ['cf-connecting-ip', 'x-real-ip']) {
     const value = read(name);
     if (typeof value === 'string' && value.trim()) return value.trim().slice(0, 128);
+  }
+  const forwarded = read('x-forwarded-for');
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    const hops = forwarded.split(',').map((h) => h.trim()).filter(Boolean);
+    if (hops.length) return hops[hops.length - 1].slice(0, 128);
   }
   return 'unknown';
 }

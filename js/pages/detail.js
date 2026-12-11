@@ -6,7 +6,7 @@ import { ensureScores } from '../scores.js';
 import { fetchDetails } from '../search.js';
 import { starClickValue, starState, ratingStarLabel } from '../logic/detail.js';
 import { enhanceRail } from '../rail.js';
-import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
+import { stepValue, parseProgressValue, createOptimisticSaver } from '../logic/progress-step.js';
 import { createSerialQueue } from '../logic/mutation.js';
 import { formatProgress } from '../logic/progress.js';
 import { showUndoToast } from '../ui/toast.js';
@@ -267,7 +267,13 @@ export async function initDetail(main, redirect) {
   // Semua mutasi judul ini satu antrean serial: status, rating, progres,
   // catatan, simpan manual, hapus tidak pernah jalan paralel.
   const mutationQueue = createSerialQueue();
+  let deleted = false;
   function mutate(patch) {
+    if (deleted) {
+      const err = new Error('queue_closed');
+      err.code = 'queue_closed';
+      return Promise.reject(err);
+    }
     return mutationQueue.enqueue(async () => {
       const data = await updateTitle(t.id, patch);
       if (data?.updated_at) t.updated_at = data.updated_at;
@@ -354,6 +360,7 @@ export async function initDetail(main, redirect) {
     },
   });
   notesEl.addEventListener('input', () => {
+    if (deleted) return;
     notesStatus.className = 'notes-status';
     notesStatus.textContent = 'Mengetik…';
     notesAutosave.schedule(notesEl.value);
@@ -399,6 +406,7 @@ export async function initDetail(main, redirect) {
     },
   });
   function setRating(next) {
+    if (deleted) return;
     const prev = rating;
     if (next === prev) return;
     rating = next;
@@ -440,9 +448,7 @@ export async function initDetail(main, redirect) {
   }
 
   function numberOrNull(el) {
-    if (!el || el.value === '') return null;
-    const n = Number(el.value);
-    return Number.isFinite(n) ? n : null;
+    return parseProgressValue(el?.value);
   }
 
   function syncStatusUi(pop = false) {
@@ -463,7 +469,7 @@ export async function initDetail(main, redirect) {
   }
 
   async function changeStatus(next) {
-    if (next === currentStatus) return;
+    if (deleted || next === currentStatus) return;
     const prev = currentStatus;
     statusSeq += 1;
     const mySeq = statusSeq;
@@ -520,6 +526,7 @@ export async function initDetail(main, redirect) {
     },
   });
   function applyProgress(next, { toastUndo = false } = {}) {
+    if (deleted) return;
     const prev = { current_season: t.current_season ?? null, current_episode: t.current_episode ?? null };
     Object.assign(t, next);
     syncProgressUi();
@@ -556,6 +563,8 @@ export async function initDetail(main, redirect) {
   }));
   [seasonEl, episodeEl].forEach((el) => {
     el?.addEventListener('change', () => {
+      if (seasonEl) seasonEl.value = numberOrNull(seasonEl) ?? '';
+      if (episodeEl) episodeEl.value = numberOrNull(episodeEl) ?? '';
       applyProgress({
         current_season: numberOrNull(seasonEl),
         current_episode: numberOrNull(episodeEl),
@@ -565,19 +574,7 @@ export async function initDetail(main, redirect) {
 
   main.querySelector('#save').addEventListener('click', async (e) => {
     const saveBtn = e.currentTarget;
-    if (saveBtn.disabled) return;
-    const nextStatus = currentStatus;
-    const patch = {
-      status: nextStatus,
-      rating,
-      notes: notesEl.value.trim() || null,
-      current_season: numberOrNull(seasonEl),
-      current_episode: numberOrNull(episodeEl),
-    };
-    if (nextStatus !== t.status) {
-      Object.assign(patch, applyStatusChange(t, nextStatus, new Date().toISOString().slice(0, 10)));
-    }
-
+    if (deleted || saveBtn.disabled) return;
     const prevSavedStatus = t.status;
     saveBtn.disabled = true;
     const saveLabel = saveBtn.innerHTML;
@@ -586,7 +583,20 @@ export async function initDetail(main, redirect) {
       await progressSaver.flush();
       await ratingSaver.flush();
       await notesAutosave.flush();
-      patch.notes = notesEl.value.trim() || null;
+      if (deleted) return;
+      // Patch diambil SETELAH flush: nilai rollback/perubahan selama
+      // flush adalah nilai terakhir yang benar, bukan tangkapan basi.
+      const nextStatus = currentStatus;
+      const patch = {
+        status: nextStatus,
+        rating,
+        notes: notesEl.value.trim() || null,
+        current_season: numberOrNull(seasonEl),
+        current_episode: numberOrNull(episodeEl),
+      };
+      if (nextStatus !== t.status) {
+        Object.assign(patch, applyStatusChange(t, nextStatus, new Date().toISOString().slice(0, 10)));
+      }
       const savedTitle = await mutate(patch);
       Object.assign(t, savedTitle);
       savedNotes = notesEl.value;
@@ -601,10 +611,11 @@ export async function initDetail(main, redirect) {
         playDone();
       }
     } catch (err) {
+      if (err?.code === 'queue_closed') return;
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal menyimpan', true);
     } finally {
-      saveBtn.disabled = false;
+      saveBtn.disabled = deleted;
       saveBtn.innerHTML = saveLabel;
     }
   });
@@ -613,11 +624,19 @@ export async function initDetail(main, redirect) {
     if (!confirm('Hapus judul ini?')) return;
     const delBtn = e.currentTarget;
     delBtn.disabled = true;
+    // Hapus adalah barrier: batalkan autosave tertunda dan tutup antrean
+    // supaya tidak ada update yang enqueue sesudah baris terhapus.
+    deleted = true;
+    progressSaver.cancelPending();
+    ratingSaver.cancelPending();
+    notesAutosave.cancel();
     try {
-      await mutationQueue.enqueue(() => deleteTitle(t.id));
+      await mutationQueue.enqueueBarrier(() => deleteTitle(t.id));
       playDelete();
       setTimeout(() => { location.href = 'koleksi.html'; }, 200);
     } catch (err) {
+      deleted = false;
+      mutationQueue.reopen();
       delBtn.disabled = false;
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal menghapus', true);

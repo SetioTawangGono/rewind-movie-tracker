@@ -19,7 +19,7 @@ import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { countUpValue, formatNumberID } from '../logic/polish.js';
 import { enhanceRail } from '../rail.js';
-import { ownedByTmdb, previewAction } from '../logic/preview.js';
+import { ownedByTmdb, ownedKey, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
 import { sortByLastActivity } from '../logic/activity.js';
 import { createQueueById } from '../logic/mutation.js';
@@ -220,21 +220,17 @@ export async function initDashboard(main, redirect) {
 
   const continueWatching = sortByLastActivity(titles.filter(isContinueWatching));
   const summary = titles.length
-    ? `<p class="summary-line">Halo, <strong>${name}</strong>. Kamu sedang menonton <strong>${byStatus.sedang_ditonton} judul</strong>, <strong>${byStatus.selesai} sudah tamat</strong>, dan <strong>${byStatus.mau_ditonton} menunggu</strong> di arsip.</p>`
+    ? `<p class="summary-line">Kamu sedang menonton <strong>${byStatus.sedang_ditonton} judul</strong>, <strong>${byStatus.selesai} sudah tamat</strong>, dan <strong>${byStatus.mau_ditonton} menunggu</strong> di arsip.</p>`
     : `<p class="summary-line">Halo, <strong>${name}</strong>. Arsipmu masih kosong, mulai dari satu judul.</p>`;
   const heroTitle = continueWatching[0] ?? null;
-  const continueSection = titles.length
+  const continueSection = continueWatching.length
     ? `${heroHtml(heroTitle)}
       <section class="stack">
         <div>
           <p class="eyebrow">Sedang jalan</p>
           <h2>Lanjut nonton</h2>
         </div>
-        ${
-          continueWatching.length
-            ? continueHtml(continueWatching)
-            : '<p class="muted">Belum ada yang sedang ditonton. Pilih dari koleksimu, lalu tandai sedang ditonton.</p>'
-        }
+        ${continueHtml(continueWatching)}
       </section>`
     : '';
   const body = titles.length
@@ -272,12 +268,12 @@ export async function initDashboard(main, redirect) {
     <div class="stack stack--lg">
       ${summary}
       ${continueSection}
-      <div class="stats">
+      ${titles.length ? `<div class="stats">
         ${stat('Total judul', titles.length)}
         ${stat('Tamat', byStatus.selesai)}
         ${stat('Sedang jalan', byStatus.sedang_ditonton)}
         ${stat('Rata-rata rating /10', avg, 1)}
-      </div>
+      </div>` : ''}
       ${body}
     </div>
   `;
@@ -437,7 +433,7 @@ export async function initDashboard(main, redirect) {
     enhanceRail(rail.querySelector('.rail'));
     const markOwned = (i, archiveId) => {
       const r = found[i];
-      if (archiveId) owned.set(r.tmdb_id, archiveId);
+      if (archiveId) owned.set(ownedKey(r.type, r.tmdb_id), archiveId);
       const card = rail.querySelector(`[data-rek="${i}"]`);
       const btn = card?.querySelector('[data-arsip]');
       if (btn) btn.outerHTML = '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';

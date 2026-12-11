@@ -1,7 +1,7 @@
 import { escapeHtml } from '../logic/escape.js';
 import { posterSrc } from '../logic/poster.js';
 import { playPalette } from './sound.js';
-import { ownedByTmdb, previewAction } from '../logic/preview.js';
+import { ownedByTmdb, ownedKey, previewAction } from '../logic/preview.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -146,7 +146,7 @@ export function initSearchPalette(root) {
       }
       const ownedTmdb = ownedByTmdb(titles ?? []);
       const tmdb = results
-        .filter((r) => !ownedTmdb.has(r.tmdb_id))
+        .filter((r) => !ownedTmdb.has(ownedKey(r.type, r.tmdb_id)))
         .slice(0, 6)
         .map((r) => ({ ...r, kind: 'tmdb' }));
       items = [...own, ...tmdb];

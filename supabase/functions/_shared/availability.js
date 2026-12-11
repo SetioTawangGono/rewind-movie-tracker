@@ -75,15 +75,15 @@ export async function handleAvailabilityRequest(body, fetchFn, key, opts = {}) {
   }));
   const cache = opts.cache === false ? null : (opts.cache ?? state.cache);
   const limiter = opts.rateLimiter === false ? null : (opts.rateLimiter ?? state.limiter);
-  const gate = rateLimitGate(limiter, opts.clientIp);
-  if (gate) return gate;
 
   const cc = country.trim().toUpperCase();
   const cacheKey = `avail:${type}:${tmdbId}:${cc}`;
   if (cache) {
     const hit = cache.get(cacheKey);
-    if (hit) return hit;
+    if (hit) return hit; // cache hit tidak memakan kuota rate limit
   }
+  const gate = rateLimitGate(limiter, opts.clientIp);
+  if (gate) return gate;
   const remember = (result) => {
     if (cache) {
       if (result.status === 200) {

@@ -116,15 +116,17 @@ async function fetchZapi(fetchFn, apiKey, path, ctx = {}) {
   try {
     res = await fetchWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
   } catch {
+    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) return null;
+  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) return null;
+  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   try {
     const json = await res.json();
     return json?.data ?? json ?? null;
   } catch {
+    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
 }
@@ -223,6 +225,7 @@ async function fetchLetterboxd(fetchFn, apiKey, title, year, type, ctx = {}) {
       `/v1/movie:letterboxd/film/${encodeURIComponent(slug)}`,
       ctx,
     );
+    if (ctx.rateLimited) return null; // 429: jangan bakar slug kedua
     if (!data || !isTitleMatch(data.title, data.year, title, year)) continue;
     const rating = num(data.rating);
     if (rating == null || rating <= 0) continue;
@@ -266,15 +269,17 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}
       ctx.timeoutMs,
     );
   } catch {
+    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) return null;
+  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) return null;
+  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   let data;
   try {
     data = await res.json();
   } catch {
+    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
   if (!data || typeof data !== 'object') return null;
@@ -383,14 +388,14 @@ export async function handleScoresRequest(body, fetchFn, keys, opts = {}) {
   }));
   const cache = opts.cache === false ? null : (opts.cache ?? state.cache);
   const limiter = opts.rateLimiter === false ? null : (opts.rateLimiter ?? state.limiter);
-  const gate = rateLimitGate(limiter, opts.clientIp);
-  if (gate) return gate;
   const cacheKey = `scores:${type}:${tmdbId ?? ''}:${title.toLowerCase()}:${year ?? ''}`;
   if (cache) {
     const hit = cache.get(cacheKey);
-    if (hit) return hit;
+    if (hit) return hit; // cache hit tidak memakan kuota rate limit
   }
-  const ctx = { timeoutMs: opts.timeoutMs, rateLimited: false };
+  const gate = rateLimitGate(limiter, opts.clientIp);
+  if (gate) return gate;
+  const ctx = { timeoutMs: opts.timeoutMs, rateLimited: false, upstreamErrors: 0 };
 
   const mdblistKey = typeof keys === 'object' && keys ? keys.mdblistKey ?? '' : '';
   const zapiKey = typeof keys === 'string' ? keys : keys?.zapiKey ?? '';
@@ -457,6 +462,13 @@ export async function handleScoresRequest(body, fetchFn, keys, opts = {}) {
     status: 200,
     json: ctx.rateLimited ? { scores, warning: 'rate_limited' } : { scores },
   };
-  if (cache) cache.set(cacheKey, result, hasAny ? 6 * 60 * 60_000 : 5 * 60_000);
+  // Hasil parsial (sebagian sumber 429/error) hanya di-cache 2 menit,
+  // kosong karena error non-429 60 detik; kosong bersih 5 menit;
+  // lengkap bersih 6 jam. Parsial tidak boleh terkunci berjam-jam.
+  const partial = ctx.rateLimited || ctx.upstreamErrors > 0;
+  const ttl = hasAny
+    ? (partial ? 2 * 60_000 : 6 * 60 * 60_000)
+    : (partial ? 60_000 : 5 * 60_000);
+  if (cache) cache.set(cacheKey, result, ttl);
   return result;
 }

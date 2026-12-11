@@ -177,8 +177,19 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, emai
         saveBtn.textContent = 'Simpan';
         nameEl.value = p.display_name ?? '';
         if (p.display_name) namaHead.textContent = p.display_name;
-        if (COUNTRIES.some(([c]) => c === p.country)) countryEl.value = p.country;
+        if (p.country && !COUNTRIES.some(([c]) => c === p.country)) {
+          // Negara tersimpan di luar daftar pendek tetap ditampilkan apa
+          // adanya, tidak diam-diam berubah jadi Indonesia saat disimpan.
+          const opt = document.createElement('option');
+          opt.value = p.country;
+          opt.textContent = `${p.country} (${p.country})`;
+          countryEl.appendChild(opt);
+        }
+        if (p.country) countryEl.value = p.country;
         syncCountry();
+        if (memberCountry && p.country && !COUNTRIES.some(([c]) => c === p.country)) {
+          memberCountry.textContent = p.country;
+        }
       })
       .catch((err) => {
         if (handleAuthError(err, redirect)) return;

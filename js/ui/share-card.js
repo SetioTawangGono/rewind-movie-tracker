@@ -1,5 +1,6 @@
 import { shareCardModel } from '../logic/polish2.js';
 import { posterSrc } from '../logic/poster.js';
+import { createShareCardSession } from '../logic/share-preview.js';
 
 /**
  * Kartu arsip yang bisa dibagikan: PNG 1080x1350 via canvas.
@@ -221,8 +222,25 @@ export async function openSharePreview(t, scores, { onResult } = {}) {
   document.body.appendChild(backdrop);
   document.body.style.overflow = 'hidden';
   const img = backdrop.querySelector('.share-preview__img');
-  const paint = () => { img.src = canvas.toDataURL('image/png'); };
-  paint();
+  const paint = (nextCanvas) => { img.src = nextCanvas.toDataURL('image/png'); };
+  paint(canvas);
+  const notesToggle = backdrop.querySelector('[data-share-notes]');
+  const goBtn = backdrop.querySelector('[data-share-go]');
+  const downloadBtn = backdrop.querySelector('[data-share-download]');
+  const session = createShareCardSession({
+    draw: (nextIncludeNotes) => drawShareCard(t, scores, { includeNotes: nextIncludeNotes }),
+    share: (readyCanvas, readyIncludeNotes, forceDownload) => shareOrDownloadCard(
+      t, scores, { includeNotes: readyIncludeNotes, canvas: readyCanvas, forceDownload },
+    ),
+    initialCanvas: canvas,
+    initialIncludeNotes: includeNotes,
+    onPaint: paint,
+    onBusy: (busy) => {
+      goBtn.disabled = busy;
+      downloadBtn.disabled = busy;
+      notesToggle.disabled = busy;
+    },
+  });
 
   function close() {
     document.removeEventListener('keydown', onKeydown, true);
@@ -242,22 +260,23 @@ export async function openSharePreview(t, scores, { onResult } = {}) {
   document.addEventListener('keydown', onKeydown, true);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   backdrop.querySelector('.preview__close').addEventListener('click', close);
-  backdrop.querySelector('[data-share-notes]').addEventListener('change', async (e) => {
+  notesToggle.addEventListener('change', (e) => {
     includeNotes = e.currentTarget.checked;
-    canvas = await drawShareCard(t, scores, { includeNotes });
-    paint();
+    session.setIncludeNotes(includeNotes).catch(() => onResult?.('error'));
   });
   async function act(forceDownload) {
     try {
-      const result = await shareOrDownloadCard(t, scores, { includeNotes, canvas, forceDownload });
+      const result = await session.act(forceDownload);
+      if (result === 'busy') return;
+      canvas = session.canvas;
       if (result !== 'cancelled') close();
       onResult?.(result);
     } catch {
       onResult?.('error');
     }
   }
-  backdrop.querySelector('[data-share-go]').addEventListener('click', () => act(false));
-  backdrop.querySelector('[data-share-download]').addEventListener('click', () => act(true));
-  backdrop.querySelector('[data-share-go]').focus();
+  goBtn.addEventListener('click', () => act(false));
+  downloadBtn.addEventListener('click', () => act(true));
+  goBtn.focus();
   return { close };
 }
