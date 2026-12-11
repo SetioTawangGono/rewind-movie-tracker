@@ -19,6 +19,7 @@ import {
 import { applyStatusChange } from '../logic/status.js';
 import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
+import { overviewForDisplay } from '../logic/overview.js';
 import { escapeHtml } from '../logic/escape.js';
 import { handleAuthError } from '../guard.js';
 import { createDebouncedAutosave } from '../logic/polish.js';
@@ -111,13 +112,21 @@ export async function initDetail(main, redirect) {
     t.type === 'series' && t.total_seasons != null ? `${t.total_seasons} season` : null,
     (t.genres ?? []).map((g) => genreLabel(g)).join(', ') || null,
   ].filter((part) => part != null && part !== '');
-  const overviewLong = (t.overview ?? '').length > 280;
-  const overview = t.overview
-    ? `<div class="overview-fold${overviewLong ? '' : ' is-open'}" id="overview-fold">
-        <p class="overview-fold__text">${escapeHtml(t.overview)}</p>
-        ${overviewLong ? '<button class="overview-fold__toggle" id="overview-toggle" type="button" aria-expanded="false">Baca selengkapnya</button>' : ''}
-      </div>`
-    : '<p class="muted">Tanpa sinopsis</p>';
+  // Sinopsis tersimpan bisa kosong (TMDB id-ID belum diterjemahkan saat
+  // diarsipkan). Bila kosong dan ada tmdb_id, details TMDB yang memang
+  // diambil untuk backdrop/cast mengisi tampilannya (fallback en-US dari
+  // backend), tanpa menulis ulang baris arsip.
+  function overviewHtml(text, lang) {
+    if (!text) return '<p class="muted">Tanpa sinopsis</p>';
+    const long = text.length > 280;
+    const label = lang === 'en' ? '<span class="overview-lang">· bahasa Inggris</span> ' : '';
+    return `<div class="overview-fold${long ? '' : ' is-open'}" id="overview-fold">
+        <p class="overview-fold__text">${label}${escapeHtml(text)}</p>
+        ${long ? '<button class="overview-fold__toggle" id="overview-toggle" type="button" aria-expanded="false">Baca selengkapnya</button>' : ''}
+      </div>`;
+  }
+  const storedSynopsis = overviewForDisplay(t.overview, null);
+  const overview = overviewHtml(storedSynopsis.text, storedSynopsis.lang);
 
   const [stampLabel, stampCls] = STATUS_STAMP[t.status] ?? [t.status, ''];
   main.innerHTML = `
@@ -155,7 +164,7 @@ export async function initDetail(main, redirect) {
       <div class="detail-main stack stack--lg">
         <section class="detail-block">
           <p class="eyebrow">Sinopsis</p>
-          ${overview}
+          <div id="overview-wrap">${overview}</div>
         </section>
         <section class="detail-block" id="cast-block" hidden>
           <p class="eyebrow">Sutradara &amp; pemeran</p>
@@ -286,13 +295,15 @@ export async function initDetail(main, redirect) {
     }
   });
 
-  // Sinopsis lipat 3 baris.
-  const overviewToggle = main.querySelector('#overview-toggle');
-  overviewToggle?.addEventListener('click', () => {
+  // Sinopsis lipat 3 baris. Delegasi supaya tetap jalan setelah sinopsis
+  // fallback TMDB menggantikan "Tanpa sinopsis".
+  main.querySelector('#overview-wrap')?.addEventListener('click', (e) => {
+    const toggle = e.target.closest('#overview-toggle');
+    if (!toggle) return;
     const fold = main.querySelector('#overview-fold');
     const open = fold.classList.toggle('is-open');
-    overviewToggle.textContent = open ? 'Tutup' : 'Baca selengkapnya';
-    overviewToggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'Tutup' : 'Baca selengkapnya';
+    toggle.setAttribute('aria-expanded', String(open));
   });
 
   // Catatan auto-save: debounce 800ms, indikator status, rollback bila gagal.
@@ -554,6 +565,11 @@ export async function initDetail(main, redirect) {
   if (t.tmdb_id != null) {
     fetchDetails((name, body) => supabase.functions.invoke(name, { body }), t.tmdb_id, t.type)
       .then(({ metadata: meta, extras }) => {
+        const synopsis = overviewForDisplay(t.overview, meta);
+        if (synopsis.text && !storedSynopsis.text) {
+          const wrap = main.querySelector('#overview-wrap');
+          if (wrap) wrap.innerHTML = overviewHtml(synopsis.text, synopsis.lang);
+        }
         if (meta?.backdrop_url) {
           const hero = main.querySelector('#detail-hero');
           const ambient = hero?.querySelector('.detail-hero__ambient img');

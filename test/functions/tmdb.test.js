@@ -349,3 +349,50 @@ test('details: metadata id-ID gagal tetap galat walau extras berhasil', async ()
   assert.equal(res.status, 502);
   assert.deepEqual(res.json, { error: 'upstream' });
 });
+
+test('sinopsis: overview id-ID kosong fallback ke en-US berlabel en', async () => {
+  const idData = { id: 1, title: 'Film', release_date: '2026-01-01', overview: '', genres: [] };
+  const enData = { id: 1, title: 'Film', overview: 'English synopsis', credits: { cast: [], crew: [] }, videos: { results: [] } };
+  const fn = async (url) => ({ status: 200, json: async () => (url.includes('language=en-US') ? enData : idData) });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.json.metadata.overview, 'English synopsis');
+  assert.equal(res.json.metadata.overview_lang, 'en');
+});
+
+test('sinopsis: overview id-ID ada tetap dipakai, tanpa label en', async () => {
+  const idData = { id: 1, title: 'Film', overview: 'Sinopsis Indonesia', genres: [] };
+  const enData = { id: 1, title: 'Film', overview: 'English synopsis' };
+  const fn = async (url) => ({ status: 200, json: async () => (url.includes('language=en-US') ? enData : idData) });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.json.metadata.overview, 'Sinopsis Indonesia');
+  assert.equal(res.json.metadata.overview_lang, 'id');
+});
+
+test('sinopsis: dua-duanya kosong/whitespace jadi null', async () => {
+  const idData = { id: 1, title: 'Film', overview: '   ', genres: [] };
+  const enData = { id: 1, title: 'Film', overview: '' };
+  const fn = async (url) => ({ status: 200, json: async () => (url.includes('language=en-US') ? enData : idData) });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.json.metadata.overview, null);
+  assert.equal(res.json.metadata.overview_lang, null);
+});
+
+test('sinopsis: extras en-US gagal dan id kosong tetap null, bukan string kosong', async () => {
+  const idData = { id: 1, title: 'Film', overview: '', genres: [] };
+  const fn = async (url) => (url.includes('language=en-US')
+    ? { status: 500, json: async () => ({}) }
+    : { status: 200, json: async () => idData });
+  const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 1, type: 'film' }, fn, 'SECRET');
+  assert.equal(res.status, 200);
+  assert.equal(res.json.metadata.overview, null);
+  assert.equal(res.json.metadata.overview_lang, null);
+});
+
+test('sinopsis: hasil daftar overview kosong/whitespace jadi null', () => {
+  const r = mapSearchResults({ results: [
+    { id: 1, media_type: 'movie', title: 'A', overview: '' },
+    { id: 2, media_type: 'movie', title: 'B', overview: '  \n ' },
+    { id: 3, media_type: 'movie', title: 'C', overview: '  Ada sinopsis  ' },
+  ] });
+  assert.deepEqual(r.map((x) => x.overview), [null, null, 'Ada sinopsis']);
+});

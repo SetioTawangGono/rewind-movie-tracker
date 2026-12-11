@@ -15,6 +15,7 @@
  *   total_seasons: number|null,
  *   total_episodes: number|null,
  *   backdrop_url: string|null,
+ *   overview_lang: 'id'|'en'|null,
  * }} Metadata
  */
 
@@ -43,6 +44,20 @@ function backdropUrl(path) {
 }
 
 /**
+ * Overview TMDB language=id-ID sering string kosong untuk film yang belum
+ * diterjemahkan. Kosong/whitespace harus jadi null, bukan lolos sebagai ''
+ * (?? hanya menangkap null/undefined), supaya fallback en-US bisa jalan
+ * dan UI tidak menampilkan sinopsis kosong.
+ * @param {unknown} value
+ * @returns {string|null}
+ */
+export function cleanOverview(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/**
  * @param {any} raw
  * @param {TitleType} [fallbackType] dipakai bila hasil tidak membawa
  *   media_type (endpoint recommendations TMDB tidak selalu menyertakannya)
@@ -62,25 +77,31 @@ export function mapSearchResults(raw, fallbackType) {
       title: item.title ?? item.name ?? '',
       year: yearFrom(item.release_date || item.first_air_date),
       poster_url: posterUrl(item.poster_path),
-      overview: item.overview ?? null,
+      overview: cleanOverview(item.overview),
       rating: typeof item.vote_average === 'number' && item.vote_average > 0 ? item.vote_average : null,
     }));
 }
 
 /**
- * @param {any} raw
+ * @param {any} raw response details id-ID
  * @param {TitleType} type
+ * @param {any} [fallbackRaw] response details en-US (request extras yang sama);
+ *   overview-nya dipakai hanya bila overview id-ID kosong, ditandai
+ *   overview_lang 'en' supaya UI bisa memberi label bahasa Inggris.
  * @returns {Metadata}
  */
-export function mapDetails(raw, type) {
+export function mapDetails(raw, type, fallbackRaw = null) {
   const isSeries = type === 'series';
+  const overviewId = cleanOverview(raw.overview);
+  const overviewEn = overviewId ? null : cleanOverview(fallbackRaw?.overview);
   return {
     tmdb_id: raw.id,
     type,
     title: raw.title ?? raw.name ?? '',
     year: yearFrom(raw.release_date || raw.first_air_date),
     poster_url: posterUrl(raw.poster_path),
-    overview: raw.overview ?? null,
+    overview: overviewId ?? overviewEn,
+    overview_lang: overviewId ? 'id' : overviewEn ? 'en' : null,
     genres: (raw.genres ?? []).map((genre) => genre.name),
     total_seasons: isSeries ? raw.number_of_seasons ?? null : null,
     total_episodes: isSeries ? raw.number_of_episodes ?? null : null,
@@ -174,7 +195,7 @@ async function handleDetails(body, fetchFn, token) {
     ? mapExtras(extra.data, body.type)
     : { cast: [], director: null, trailer_key: null, runtime_minutes: null };
   extras.runtime_minutes ??= mapExtras(meta.data, body.type).runtime_minutes;
-  return { status: 200, json: { metadata: mapDetails(meta.data, body.type), extras } };
+  return { status: 200, json: { metadata: mapDetails(meta.data, body.type, extra.status === 200 ? extra.data : null), extras } };
 }
 
 /**

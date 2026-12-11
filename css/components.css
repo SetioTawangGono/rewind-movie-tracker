@@ -1134,6 +1134,10 @@ body::after {
 
 /* 7. Sinopsis lipat + indikator auto-save catatan */
 .overview-fold { max-width: 68ch; }
+.overview-lang {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-muted); white-space: nowrap;
+}
 .overview-fold__text {
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   color: var(--ink-soft); margin: 0;

@@ -7,6 +7,7 @@ import { getProfile } from '../profile.js';
 import { escapeHtml } from '../logic/escape.js';
 import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
+import { cleanOverview, overviewForDisplay } from '../logic/overview.js';
 import { formatRuntimeID } from '../logic/scores.js';
 import { ownedByTmdb, PREVIEW_STATUS_OPTIONS, isPreviewStatus } from '../logic/preview.js';
 import { renderScores, renderAvailability, heroScoresHtml, countryName } from './detail-panels.js';
@@ -99,8 +100,8 @@ export function openTitlePreview(result, opts = {}) {
         </section>
         <div class="preview__layout">
           <section class="detail-block preview__block">
-            <p class="eyebrow">Sinopsis</p>
-            <p class="preview__overview" data-preview-overview>${result.overview ? escapeHtml(result.overview) : 'Memuat sinopsis…'}</p>
+            <p class="eyebrow">Sinopsis <span class="overview-lang" data-preview-overview-lang hidden>· bahasa Inggris</span></p>
+            <p class="preview__overview" data-preview-overview>${cleanOverview(result.overview) ? escapeHtml(cleanOverview(result.overview)) : 'Memuat sinopsis…'}</p>
           </section>
           <div class="preview__panels">
             <section class="scores detail-card" data-preview-scores hidden></section>
@@ -268,8 +269,10 @@ export function openTitlePreview(result, opts = {}) {
     backdrop.querySelector('[data-preview-meta-card]').innerHTML =
       `<p class="eyebrow">Ringkasan</p><dl class="preview__meta-list">${metaRows.map(([k, v]) =>
         `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('')}</dl>`;
+    const synopsis = overviewForDisplay(meta ? null : result.overview, meta ?? result);
     backdrop.querySelector('[data-preview-overview]').textContent =
-      shown.overview || 'Tanpa sinopsis dari TMDB.';
+      synopsis.text || 'Tanpa sinopsis dari TMDB.';
+    backdrop.querySelector('[data-preview-overview-lang]').hidden = synopsis.lang !== 'en';
 
     const castWrap = backdrop.querySelector('[data-preview-cast]');
     castWrap.innerHTML = castHtml(extras, shown.type);
