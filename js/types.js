@@ -42,6 +42,7 @@
  * @property {Scores|null} [scores]
  * @property {string|null} [scores_updated_at]
  * @property {string} created_at
+ * @property {string|null} [updated_at] ada setelah migrasi 0004
  *
  * @typedef {Omit<Title, 'id'|'user_id'|'created_at'|'availability'|'availability_updated_at'|'scores'|'scores_updated_at'>} NewTitle
  *

@@ -7,6 +7,7 @@ import { fetchDetails } from '../search.js';
 import { starClickValue, starState, ratingStarLabel } from '../logic/detail.js';
 import { enhanceRail } from '../rail.js';
 import { stepValue, createOptimisticSaver } from '../logic/progress-step.js';
+import { createSerialQueue } from '../logic/mutation.js';
 import { formatProgress } from '../logic/progress.js';
 import { showUndoToast } from '../ui/toast.js';
 import {
@@ -29,7 +30,7 @@ import {
   playProjectorClick, playChip, playStar, playStepper,
   playDone, playDelete, playToastSuccess, playError,
 } from '../ui/sound.js';
-import { shareOrDownloadCard } from '../ui/share-card.js';
+import { openSharePreview } from '../ui/share-card.js';
 import { posterTransitionName } from '../logic/polish2.js';
 import { renderAvailability, renderScores, heroScoresHtml, countryName } from '../ui/detail-panels.js';
 
@@ -172,7 +173,7 @@ export async function initDetail(main, redirect) {
           <div class="cast-rail" id="cast-rail" role="list" aria-label="Pemeran"></div>
         </section>
         <section class="detail-block" id="trailer-block" hidden>
-          <p class="eyebrow">Trailer resmi</p>
+          <p class="eyebrow" id="trailer-eyebrow">Trailer</p>
           <div class="trailer" id="trailer"></div>
         </section>
       </div>
@@ -205,7 +206,7 @@ export async function initDetail(main, redirect) {
             </div>
             <button class="stars__clear" type="button" id="no-rating" aria-pressed="${t.rating == null}">Tanpa rating</button>
           </div>
-          <p class="arsip-hint">Setengah bintang = 1 poin, skala 1 sampai 10.</p>
+          <p class="arsip-hint">Setengah bintang = 1 poin, skala 1 sampai 10. <span id="rating-status" role="status" aria-live="polite"></span></p>
         </div>
 
         ${
@@ -261,6 +262,18 @@ export async function initDetail(main, redirect) {
   `;
 
   let currentStatus = t.status;
+  let confirmedStatus = t.status;
+  let statusSeq = 0;
+  // Semua mutasi judul ini satu antrean serial: status, rating, progres,
+  // catatan, simpan manual, hapus tidak pernah jalan paralel.
+  const mutationQueue = createSerialQueue();
+  function mutate(patch) {
+    return mutationQueue.enqueue(async () => {
+      const data = await updateTitle(t.id, patch);
+      if (data?.updated_at) t.updated_at = data.updated_at;
+      return data;
+    });
+  }
   const notesEl = main.querySelector('#notes');
   const seasonEl = main.querySelector('#season');
   const episodeEl = main.querySelector('#episode');
@@ -286,8 +299,18 @@ export async function initDetail(main, redirect) {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const result = await shareOrDownloadCard({ ...t, rating, notes: notesEl.value }, latestScores);
-      showToast(result === 'shared' ? 'Kartu dibagikan' : 'Kartu diunduh', false);
+      await openSharePreview(
+        { ...t, rating, notes: notesEl.value },
+        latestScores,
+        {
+          onResult: (result) => {
+            if (result === 'shared') showToast('Kartu dibagikan', false);
+            else if (result === 'downloaded') showToast('Kartu diunduh', false);
+            else if (result === 'cancelled') showToast('Berbagi dibatalkan', false);
+            else showToast('Gagal membuat kartu', true);
+          },
+        },
+      );
     } catch {
       showToast('Gagal membuat kartu', true);
     } finally {
@@ -306,7 +329,8 @@ export async function initDetail(main, redirect) {
     toggle.setAttribute('aria-expanded', String(open));
   });
 
-  // Catatan auto-save: debounce 800ms, indikator status, rollback bila gagal.
+  // Catatan auto-save serial: gagal tidak menghapus ketikan baru,
+  // tombol Coba lagi benar-benar menyimpan teks saat ini.
   const notesStatus = main.querySelector('#notes-status');
   let savedNotes = t.notes ?? '';
   const notesAutosave = createDebouncedAutosave({
@@ -315,16 +339,15 @@ export async function initDetail(main, redirect) {
       notesStatus.className = 'notes-status';
       notesStatus.textContent = 'Menyimpan…';
       try {
-        t = await updateTitle(t.id, { notes: value.trim() || null });
+        await mutate({ notes: value.trim() || null });
         savedNotes = value;
-        notesStatus.textContent = 'Tersimpan otomatis';
+        if (notesEl.value === value) notesStatus.textContent = 'Tersimpan otomatis';
       } catch (err) {
-        notesEl.value = savedNotes;
         notesStatus.className = 'notes-status is-error';
-        notesStatus.innerHTML = 'Gagal menyimpan, teks dikembalikan. <button type="button" id="notes-retry">Coba lagi</button>';
+        notesStatus.innerHTML = 'Gagal menyimpan. Teks tetap di sini. <button type="button" id="notes-retry">Coba lagi</button>';
         notesStatus.querySelector('#notes-retry')?.addEventListener('click', () => {
-          notesEl.focus();
-          notesStatus.textContent = '';
+          notesAutosave.schedule(notesEl.value);
+          notesAutosave.flush().catch(() => {});
         });
         if (redirect && handleAuthError(err, redirect)) return;
       }
@@ -355,6 +378,35 @@ export async function initDetail(main, redirect) {
     if (heroValue) heroValue.innerHTML = `${rating == null ? '–' : rating}<i>/10</i>`;
   }
 
+  const ratingStatus = main.querySelector('#rating-status');
+  const ratingSaver = createOptimisticSaver({
+    delay: 250,
+    save: async (value) => {
+      if (ratingStatus) ratingStatus.textContent = 'Menyimpan…';
+      await mutate({ rating: value });
+      t.rating = value;
+    },
+    rollback: (value) => {
+      rating = value;
+      t.rating = value;
+      syncRating();
+    },
+    onSaved: () => { if (ratingStatus) ratingStatus.textContent = 'Tersimpan otomatis.'; },
+    onError: (err) => {
+      if (ratingStatus) ratingStatus.textContent = 'Gagal menyimpan rating.';
+      if (redirect && handleAuthError(err, redirect)) return;
+      showToast('Gagal menyimpan rating. Dikembalikan.', true);
+    },
+  });
+  function setRating(next) {
+    const prev = rating;
+    if (next === prev) return;
+    rating = next;
+    syncRating();
+    if (ratingStatus) ratingStatus.textContent = 'Menyimpan…';
+    ratingSaver.schedule(next, prev);
+  }
+
   main.querySelectorAll('[data-star]').forEach((btn) => {
     const n = Number(btn.dataset.star);
     const valueAt = (e) => {
@@ -369,16 +421,15 @@ export async function initDetail(main, redirect) {
     btn.addEventListener('click', (e) => {
       // Keyboard (detail 0) = bintang penuh; klik yang sama lagi = hapus.
       const value = e.detail === 0 ? n * 2 : valueAt(e);
-      rating = rating === value ? null : value;
-      playStar(rating);
-      syncRating();
+      const next = rating === value ? null : value;
+      playStar(next);
+      setRating(next);
     });
   });
 
   main.querySelector('#no-rating').addEventListener('click', () => {
-    rating = null;
     playStar(null);
-    syncRating();
+    setRating(null);
   });
 
   function showToast(message, isError) {
@@ -414,6 +465,8 @@ export async function initDetail(main, redirect) {
   async function changeStatus(next) {
     if (next === currentStatus) return;
     const prev = currentStatus;
+    statusSeq += 1;
+    const mySeq = statusSeq;
     currentStatus = next;
     syncStatusUi(true);
     if (next === 'selesai' && prev !== 'selesai') {
@@ -421,12 +474,23 @@ export async function initDetail(main, redirect) {
       playDone();
     }
     try {
-      const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
-      t = await updateTitle(t.id, patch);
-      currentStatus = t.status;
-      syncStatusUi(false);
+      const data = await mutationQueue.enqueue(async () => {
+        const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
+        const saved = await updateTitle(t.id, patch);
+        if (saved?.updated_at) t.updated_at = saved.updated_at;
+        return saved;
+      });
+      confirmedStatus = data.status;
+      t.status = data.status;
+      t.finished_on = data.finished_on ?? t.finished_on;
+      if (mySeq === statusSeq) {
+        currentStatus = data.status;
+        syncStatusUi(false);
+      }
     } catch (err) {
-      currentStatus = prev;
+      if (mySeq !== statusSeq) return;
+      currentStatus = confirmedStatus;
+      t.status = confirmedStatus;
       syncStatusUi(false);
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal mengganti status', true);
@@ -448,7 +512,7 @@ export async function initDetail(main, redirect) {
     if (heroProgress) heroProgress.textContent = formatProgress(t);
   }
   const progressSaver = createOptimisticSaver({
-    save: (patch) => updateTitle(t.id, patch),
+    save: (patch) => mutate(patch),
     rollback: (patch) => { Object.assign(t, patch); syncProgressUi(); },
     onError: (err) => {
       if (redirect && handleAuthError(err, redirect)) return;
@@ -463,16 +527,11 @@ export async function initDetail(main, redirect) {
     if (toastUndo) {
       showUndoToast(`Episode ${next.current_episode} ditandai`, {
         onUndo: () => {
-          const wasPending = progressSaver.cancelPending();
           Object.assign(t, prev);
           syncProgressUi();
-          if (!wasPending) {
-            updateTitle(t.id, prev).catch(() => {
-              Object.assign(t, next);
-              syncProgressUi();
-              showUndoToast('Gagal mengurungkan.');
-            });
-          }
+          // undoTo membatalkan yang belum terkirim atau mengantre sesudah
+          // request yang sedang jalan; gagal = saver rollback ke `next`.
+          progressSaver.undoTo({ ...prev }, { ...next });
         },
       });
     }
@@ -525,11 +584,16 @@ export async function initDetail(main, redirect) {
     saveBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Menyimpan…';
     try {
       await progressSaver.flush();
+      await ratingSaver.flush();
       await notesAutosave.flush();
       patch.notes = notesEl.value.trim() || null;
-      t = await updateTitle(t.id, patch);
+      const savedTitle = await mutate(patch);
+      Object.assign(t, savedTitle);
       savedNotes = notesEl.value;
       currentStatus = t.status;
+      confirmedStatus = t.status;
+      rating = t.rating;
+      syncRating();
       syncStatusUi(false);
       showToast('Tersimpan', false);
       if (t.status === 'selesai' && prevSavedStatus !== 'selesai') {
@@ -550,7 +614,7 @@ export async function initDetail(main, redirect) {
     const delBtn = e.currentTarget;
     delBtn.disabled = true;
     try {
-      await deleteTitle(t.id);
+      await mutationQueue.enqueue(() => deleteTitle(t.id));
       playDelete();
       setTimeout(() => { location.href = 'koleksi.html'; }, 200);
     } catch (err) {
@@ -604,16 +668,18 @@ export async function initDetail(main, redirect) {
         }
         if (extras.trailer_key) {
           const block = main.querySelector('#trailer-block');
+          const trailerLabel = extras.trailer_official ? 'Trailer resmi' : 'Trailer';
+          main.querySelector('#trailer-eyebrow').textContent = trailerLabel;
           const trailer = main.querySelector('#trailer');
           trailer.innerHTML = `
-            <button class="trailer__facade" type="button" aria-label="Putar trailer resmi di YouTube">
+            <button class="trailer__facade" type="button" aria-label="Putar ${trailerLabel.toLowerCase()} di YouTube">
               <img src="https://i.ytimg.com/vi/${escapeHtml(extras.trailer_key)}/hqdefault.jpg" alt="" loading="lazy">
               <span class="trailer__play" aria-hidden="true">▶</span>
               <span class="trailer__label">Tonton trailer</span>
             </button>`;
           block.hidden = false;
           trailer.querySelector('.trailer__facade').addEventListener('click', () => {
-            trailer.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="Trailer resmi ${name}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+            trailer.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="${trailerLabel} ${name}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
           });
         }
       })
@@ -639,7 +705,7 @@ export async function initDetail(main, redirect) {
         t,
         (functionName, body) => supabase.functions.invoke(functionName, { body }),
         new Date(),
-        (titleId, patch) => updateTitle(titleId, patch)
+        (titleId, patch) => mutate(patch)
       );
       latestScores = scores;
       renderScores(scoresEl, scores);
@@ -663,10 +729,11 @@ export async function initDetail(main, redirect) {
       country,
       (functionName, body) => supabase.functions.invoke(functionName, { body }),
       new Date(),
-      (titleId, patch) => updateTitle(titleId, patch)
+      (titleId, patch) => mutate(patch)
     );
-    const updatedAt =
-      t.availability_updated_at ?? (result && result !== cached ? new Date().toISOString() : null);
+    const updatedAt = result?.updated_at
+      ?? t.availability_updated_at
+      ?? (result && result !== cached ? new Date().toISOString() : null);
     renderAvailability(availabilityEl, result, country, updatedAt);
   }
 

@@ -5,6 +5,7 @@ import { titlesToCsv, titlesToJson } from '../logic/export.js';
 import { escapeHtml } from '../logic/escape.js';
 import { isSoundOn, setSoundOn, getSoundVolume, setSoundVolume, playProjectorClick } from '../ui/sound.js';
 import { isReduceMotion, setReduceMotion } from '../ui/motion.js';
+import { handleAuthError } from '../guard.js';
 
 const COUNTRIES = [
   ['ID', 'Indonesia'],
@@ -63,17 +64,17 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, emai
           </div>
           <div class="field">
             <label for="display-name">Nama tampilan</label>
-            <input class="input" id="display-name" type="text" placeholder="[Nama]">
+            <input class="input" id="display-name" type="text" placeholder="[Nama]" disabled>
           </div>
           <div class="field">
             <label for="country">Negara tempat nonton</label>
-            <select class="select" id="country">
+            <select class="select" id="country" disabled>
               ${COUNTRIES.map(([code, name]) => `<option value="${code}">${name} (${code})</option>`).join('')}
             </select>
             <span class="muted">Dipakai untuk menampilkan tempat nonton.</span>
           </div>
           <p class="form-error" id="settings-error" role="alert" hidden></p>
-          <div><button class="btn" id="settings-save" type="submit">Simpan</button></div>
+          <div><button class="btn" id="settings-save" type="submit" disabled>Memuat profil…</button></div>
         </form>
 
         <section class="card ticket stack" aria-label="Preferensi perangkat">
@@ -162,16 +163,35 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, emai
   }
   countryEl.addEventListener('change', syncCountry);
 
-  getProfile()
-    .then((p) => {
-      nameEl.value = p.display_name ?? '';
-      if (p.display_name) namaHead.textContent = p.display_name;
-      if (COUNTRIES.some(([c]) => c === p.country)) countryEl.value = p.country;
-      syncCountry();
-    })
-    .catch((err) => {
-      if (err && err.status === 401) redirect('login.html');
-    });
+  let profileLoaded = false;
+  function loadProfile() {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Memuat profil…';
+    errorEl.hidden = true;
+    getProfile()
+      .then((p) => {
+        profileLoaded = true;
+        nameEl.disabled = false;
+        countryEl.disabled = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Simpan';
+        nameEl.value = p.display_name ?? '';
+        if (p.display_name) namaHead.textContent = p.display_name;
+        if (COUNTRIES.some(([c]) => c === p.country)) countryEl.value = p.country;
+        syncCountry();
+      })
+      .catch((err) => {
+        if (handleAuthError(err, redirect)) return;
+        // Profil gagal dimuat: form tetap terkunci supaya nama/negara asli
+        // tidak tertimpa nilai kosong/default tanpa sengaja.
+        profileLoaded = false;
+        errorEl.innerHTML = 'Profil gagal dimuat, formulir dikunci supaya datamu tidak tertimpa. <button type="button" id="profile-retry">Coba lagi</button>';
+        errorEl.hidden = false;
+        saveBtn.textContent = 'Profil belum termuat';
+        errorEl.querySelector('#profile-retry')?.addEventListener('click', loadProfile);
+      });
+  }
+  loadProfile();
 
   let titles = null;
   (listTitlesDep ?? listTitles)()
@@ -213,6 +233,7 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, emai
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!profileLoaded) return;
     errorEl.hidden = true;
     saveBtn.disabled = true;
     try {
@@ -225,11 +246,11 @@ export function initPengaturan(main, { getProfile, updateProfile, redirect, emai
       saveBtn.textContent = 'Tersimpan';
       setTimeout(() => { saveBtn.textContent = 'Simpan'; }, 1500);
     } catch (err) {
-      if (err && err.status === 401) { redirect('login.html'); return; }
+      if (handleAuthError(err, redirect)) return;
       errorEl.textContent = 'Gagal menyimpan. Coba lagi.';
       errorEl.hidden = false;
     } finally {
-      saveBtn.disabled = false;
+      saveBtn.disabled = !profileLoaded;
     }
   });
 }

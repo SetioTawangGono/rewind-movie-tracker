@@ -1,4 +1,5 @@
 import { handleTmdbRequest } from '../_shared/tmdb.js';
+import { clientIpFromHeaders } from '../_shared/resilience.js';
 
 const corsHeaders = {
   'Content-Type': 'application/json',
@@ -23,6 +24,10 @@ Deno.serve(async (req) => {
   } catch {
     return new Response(JSON.stringify({ error: 'bad_request' }), { status: 400, headers: corsHeaders });
   }
-  const { status, json } = await handleTmdbRequest(body, fetch, Deno.env.get('TMDB_TOKEN'));
-  return new Response(JSON.stringify(json), { status, headers: corsHeaders });
+  const { status, json } = await handleTmdbRequest(body, fetch, Deno.env.get('TMDB_TOKEN'), {
+    clientIp: clientIpFromHeaders(req.headers),
+  });
+  const headers = { ...corsHeaders };
+  if (json?.retry_after_seconds) headers['Retry-After'] = String(json.retry_after_seconds);
+  return new Response(JSON.stringify(json), { status, headers });
 });

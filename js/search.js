@@ -95,9 +95,13 @@ export async function runRecommendations(invoke, tmdb_id, type) {
  * @returns {Promise<Metadata|null>}
  */
 export async function fetchMetadata(invoke, tmdb_id, type) {
-  const { data, error } = await invoke('search-titles', { mode: 'details', tmdb_id, type });
-  if (error) return null;
-  return data?.metadata ?? null;
+  try {
+    const { data, error } = await invoke('search-titles', { mode: 'details', tmdb_id, type });
+    if (error) return null;
+    return data?.metadata ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**

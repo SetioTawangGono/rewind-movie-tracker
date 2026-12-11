@@ -19,6 +19,14 @@
  * }} Metadata
  */
 
+import {
+  fetchWithTimeout,
+  createTtlCache,
+  createRateLimiter,
+  scopedState,
+  rateLimitGate,
+} from './resilience.js';
+
 const API_BASE = 'https://api.themoviedb.org/3';
 const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
 const BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
@@ -182,6 +190,7 @@ export function mapExtras(raw, type) {
     cast,
     director: director || null,
     trailer_key: trailer?.key ?? null,
+    trailer_official: Boolean(trailer?.official),
     runtime_minutes: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
   };
 }
@@ -194,10 +203,10 @@ function badRequest() {
  * Satu panggilan TMDB dengan pemetaan galat seragam.
  * @returns {Promise<{status: number, data?: any, json?: object}>}
  */
-async function fetchTmdbJson(url, fetchFn, token) {
+async function fetchTmdbJson(url, fetchFn, token, timeoutMs) {
   let res;
   try {
-    res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
+    res = await fetchWithTimeout(fetchFn, url, { headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
   } catch {
     return { status: 502, json: { error: 'upstream' } };
   }
@@ -217,19 +226,19 @@ async function fetchTmdbJson(url, fetchFn, token) {
  * Kegagalan extras tidak menggagalkan metadata: extras kosong, runtime
  * tetap diambil dari metadata id-ID.
  */
-async function handleDetails(body, fetchFn, token) {
+async function handleDetails(body, fetchFn, token, timeoutMs) {
   const tmdbId = Number(body.tmdb_id);
   if (!Number.isInteger(tmdbId) || tmdbId <= 0) return badRequest();
   if (body.type !== 'film' && body.type !== 'series') return badRequest();
   const kind = body.type === 'film' ? 'movie' : 'tv';
   const [meta, extra] = await Promise.all([
-    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=id-ID`, fetchFn, token),
-    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=en-US&append_to_response=credits,videos`, fetchFn, token),
+    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=id-ID`, fetchFn, token, timeoutMs),
+    fetchTmdbJson(`${API_BASE}/${kind}/${tmdbId}?language=en-US&append_to_response=credits,videos`, fetchFn, token, timeoutMs),
   ]);
   if (meta.status !== 200) return { status: meta.status, json: meta.json };
   const extras = extra.status === 200
     ? mapExtras(extra.data, body.type)
-    : { cast: [], director: null, trailer_key: null, runtime_minutes: null };
+    : { cast: [], director: null, trailer_key: null, trailer_official: false, runtime_minutes: null };
   extras.runtime_minutes ??= mapExtras(meta.data, body.type).runtime_minutes;
   return { status: 200, json: { metadata: mapDetails(meta.data, body.type, extra.status === 200 ? extra.data : null), extras } };
 }
@@ -240,8 +249,43 @@ async function handleDetails(body, fetchFn, token) {
  * @param {string|undefined} token
  * @returns {Promise<{status: number, json: object}>}
  */
-export async function handleTmdbRequest(body, fetchFn, token) {
-  if (body?.mode === 'details') return handleDetails(body, fetchFn, token);
+export async function handleTmdbRequest(body, fetchFn, token, opts = {}) {
+  const state = scopedState(fetchFn, () => ({
+    cache: createTtlCache({ maxEntries: 300 }),
+    limiter: createRateLimiter({ limit: 180, windowMs: 60_000 }),
+  }));
+  const cache = opts.cache === false ? null : (opts.cache ?? state.cache);
+  const limiter = opts.rateLimiter === false ? null : (opts.rateLimiter ?? state.limiter);
+  const gate = rateLimitGate(limiter, opts.clientIp);
+  if (gate) return gate;
+  const timeoutMs = opts.timeoutMs;
+
+  const cacheKey = (() => {
+    if (body?.mode === 'details') return `details:${body.type}:${body.tmdb_id}`;
+    if (body?.mode === 'search' && typeof body.query === 'string') {
+      return `search:${body.query.trim().toLowerCase()}`;
+    }
+    if (body?.mode === 'now_playing' || body?.mode === 'trending') return body.mode;
+    if (body?.mode === 'recommendations') return `rec:${body.type}:${body.tmdb_id}`;
+    return null;
+  })();
+  const ttlMs = body?.mode === 'details' ? 6 * 60 * 60_000
+    : body?.mode === 'recommendations' ? 60 * 60_000
+    : body?.mode === 'search' ? 5 * 60_000
+    : 15 * 60_000;
+  if (cache && cacheKey) {
+    const hit = cache.get(cacheKey);
+    if (hit) return hit;
+  }
+  const remember = (result) => {
+    if (cache && cacheKey) {
+      if (result.status === 200) cache.set(cacheKey, result, ttlMs);
+      else if (result.status === 429) cache.set(cacheKey, result, 60_000);
+    }
+    return result;
+  };
+
+  if (body?.mode === 'details') return remember(await handleDetails(body, fetchFn, token, timeoutMs));
 
   let url;
   if (body?.mode === 'search') {
@@ -262,16 +306,16 @@ export async function handleTmdbRequest(body, fetchFn, token) {
     return badRequest();
   }
 
-  const { status, data, json } = await fetchTmdbJson(url, fetchFn, token);
-  if (status !== 200) return { status, json };
+  const { status, data, json } = await fetchTmdbJson(url, fetchFn, token, timeoutMs);
+  if (status !== 200) return remember({ status, json });
   if (body.mode === 'search') {
-    return { status: 200, json: { results: mapSearchResults(data) } };
+    return remember({ status: 200, json: { results: mapSearchResults(data) } });
   }
   if (body.mode === 'now_playing') {
-    return { status: 200, json: { results: mapSearchResults(data, 'film').slice(0, 10) } };
+    return remember({ status: 200, json: { results: mapSearchResults(data, 'film').slice(0, 10) } });
   }
   if (body.mode === 'trending') {
-    return { status: 200, json: { results: mapSearchResults(data).slice(0, 12) } };
+    return remember({ status: 200, json: { results: mapSearchResults(data).slice(0, 12) } });
   }
-  return { status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } };
+  return remember({ status: 200, json: { results: mapSearchResults(data, body.type).slice(0, 12) } });
 }

@@ -1,4 +1,5 @@
 import { escapeHtml } from '../logic/escape.js';
+import { availabilityUpdatedLabel } from '../logic/availability.js';
 import {
   hasAnyScore,
   formatDecimalID,
@@ -37,14 +38,16 @@ export function renderAvailability(el, availability, country, updatedAt) {
         )
         .join('')}</div>`
     : '<p class="muted">Belum ada info ketersediaan</p>';
-  const updated = updatedAt ? '<p class="muted">Diperbarui hari ini</p>' : '';
+  const label = availabilityUpdatedLabel(updatedAt);
+  const updated = label ? `<p class="muted">${escapeHtml(label)}</p>` : '';
 
   el.innerHTML = heading + body + updated;
 }
 
 function scoreRow(source, detail, valueHtml, url) {
-  const label = url
-    ? `<a class="scores__src" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)} ↗</a>`
+  const safeUrl = typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : null;
+  const label = safeUrl
+    ? `<a class="scores__src" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)} ↗</a>`
     : `<span class="scores__src">${escapeHtml(source)}</span>`;
   const det = detail ? `<p class="scores__det">${escapeHtml(detail)}</p>` : '';
   return `<div class="scores__row"><div>${label}${det}</div><p class="scores__value">${valueHtml}</p></div>`;

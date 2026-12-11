@@ -1,5 +1,5 @@
 import { supabase } from '../supabase.js';
-import { addTitle, listTitles } from '../titles.js';
+import { addTitle, listTitles, updateTitle } from '../titles.js';
 import { runSearch, runTrending, runRecommendations, fetchMetadata, errorMessage } from '../search.js';
 import { pickRecommendationSource, recommendationHeading } from '../logic/saran.js';
 import { escapeHtml } from '../logic/escape.js';
@@ -13,6 +13,8 @@ import { playArchive, playChip, playError } from '../ui/sound.js';
 import { enhanceRail } from '../rail.js';
 import { ownedByTmdb, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
+import { showUndoToast } from '../ui/toast.js';
+import { safePosterUrl } from '../logic/poster.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
@@ -257,27 +259,41 @@ export function initTambah(main, redirect) {
 
   async function addFromSearch(r, btn) {
     btn.disabled = true;
-    const metadata = await fetchMetadata(invoke, r.tmdb_id, r.type);
-    if (!metadata) {
-      showMessage(errorMessage('upstream'), 'error');
-      btn.disabled = false;
-      return;
-    }
-    const { title, error } = await addTitle({ ...metadata, status: 'mau_ditonton' });
-    if (error) {
-      showMessage(errorMessage(error), error === 'duplicate' ? 'ok' : 'error');
-      if (error === 'duplicate') {
-        markOwned(r.tmdb_id, owned.get(r.tmdb_id));
-        if (btn.isConnected) btn.outerHTML = ownedButton();
-      } else {
+    try {
+      const metadata = await fetchMetadata(invoke, r.tmdb_id, r.type);
+      if (!metadata) {
+        showMessage(errorMessage('upstream'), 'error');
         btn.disabled = false;
+        return;
       }
-      return;
+      const { title, error } = await addTitle({ ...metadata, status: 'mau_ditonton' });
+      if (error) {
+        showMessage(errorMessage(error), error === 'duplicate' ? 'ok' : 'error');
+        if (error === 'duplicate') {
+          markOwned(r.tmdb_id, owned.get(r.tmdb_id));
+          if (btn.isConnected) btn.outerHTML = ownedButton();
+        } else {
+          btn.disabled = false;
+        }
+        return;
+      }
+      playArchive();
+      showMessage('Ditambahkan ke koleksi sebagai Mau ditonton', 'ok');
+      markOwned(r.tmdb_id, title?.id);
+      if (btn.isConnected) btn.outerHTML = ownedButton();
+      if (title?.id) {
+        showUndoToast(`"${r.title}" masuk arsip. Statusnya?`, {
+          duration: 7000,
+          actions: [
+            { label: 'Sedang ditonton', onClick: () => updateTitle(title.id, { status: 'sedang_ditonton' }).then(() => showMessage('Status diubah: Sedang ditonton', 'ok')).catch(() => showMessage('Gagal mengubah status', 'error')) },
+            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: new Date().toISOString().slice(0, 10) }).then(() => showMessage('Status diubah: Selesai', 'ok')).catch(() => showMessage('Gagal mengubah status', 'error')) },
+          ],
+        });
+      }
+    } catch {
+      showMessage(errorMessage('upstream'), 'error');
+      if (btn.isConnected) btn.disabled = false;
     }
-    playArchive();
-    showMessage('Ditambahkan ke koleksi', 'ok');
-    markOwned(r.tmdb_id, title?.id);
-    if (btn.isConnected) btn.outerHTML = ownedButton();
   }
 
   async function loadSaran() {
@@ -483,6 +499,13 @@ export function initTambah(main, redirect) {
     // Poster file diunggah sekarang, saat simpan. Gagal upload berarti
     // judul tidak tersimpan setengah dan form tidak di-reset.
     let posterUrl = f.poster_url.value.trim() || null;
+    if (posterUrl && !safePosterUrl(posterUrl)) {
+      playError();
+      manualError.textContent = 'Tautan poster harus diawali https:// supaya aman dimuat.';
+      submit.disabled = false;
+      submit.textContent = submitLabel;
+      return;
+    }
     let uploadedPath = null;
     const source = choosePosterSource({
       source: posterSource,
@@ -516,6 +539,8 @@ export function initTambah(main, redirect) {
         genres: f.genres.value.split(',').map((g) => g.trim()).filter(Boolean),
         status: 'mau_ditonton',
       });
+    } catch {
+      result = { error: 'unknown' };
     } finally {
       submit.disabled = false;
       submit.textContent = submitLabel;

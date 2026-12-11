@@ -21,6 +21,8 @@ import { countUpValue, formatNumberID } from '../logic/polish.js';
 import { enhanceRail } from '../rail.js';
 import { ownedByTmdb, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
+import { sortByLastActivity } from '../logic/activity.js';
+import { createQueueById } from '../logic/mutation.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -66,7 +68,7 @@ function railCard(t, i) {
     ? `<button class="btn rail-card__plus" type="button" data-plus="${escapeHtml(t.id)}" aria-label="Tandai episode berikutnya ${name}">+1 episode</button>`
     : '';
   return `<article class="rail-card" data-card="${escapeHtml(t.id)}">
-    <div class="swipe-bg" aria-hidden="true"><span class="swipe-bg__plus">+1 episode</span><span class="swipe-bg__done">Tamat</span></div>
+    <div class="swipe-bg" aria-hidden="true"><span class="swipe-bg__plus">${t.type === 'series' ? '+1 episode' : 'Tamat'}</span><span class="swipe-bg__done">Tamat</span></div>
     <div class="swipe-inner">
     <a class="rail-card__poster" href="detail.html?id=${escapeHtml(t.id)}">
       <img src="${escapeHtml(posterSrc(t))}" alt="${name}" loading="lazy" draggable="false">
@@ -216,25 +218,27 @@ export async function initDashboard(main, redirect) {
   const avg = averageRating == null ? '-' : averageRating;
   const name = escapeHtml(profile?.display_name || 'Kamu');
 
-  const continueWatching = titles.filter(isContinueWatching);
+  const continueWatching = sortByLastActivity(titles.filter(isContinueWatching));
   const summary = titles.length
     ? `<p class="summary-line">Halo, <strong>${name}</strong>. Kamu sedang menonton <strong>${byStatus.sedang_ditonton} judul</strong>, <strong>${byStatus.selesai} sudah tamat</strong>, dan <strong>${byStatus.mau_ditonton} menunggu</strong> di arsip.</p>`
     : `<p class="summary-line">Halo, <strong>${name}</strong>. Arsipmu masih kosong, mulai dari satu judul.</p>`;
   const heroTitle = continueWatching[0] ?? null;
-  const body = titles.length
+  const continueSection = titles.length
     ? `${heroHtml(heroTitle)}
       <section class="stack">
         <div>
           <p class="eyebrow">Sedang jalan</p>
-          <h2>Terakhir kamu berhenti di sini</h2>
+          <h2>Lanjut nonton</h2>
         </div>
         ${
           continueWatching.length
             ? continueHtml(continueWatching)
             : '<p class="muted">Belum ada yang sedang ditonton. Pilih dari koleksimu, lalu tandai sedang ditonton.</p>'
         }
-      </section>
-      <section class="stack">
+      </section>`
+    : '';
+  const body = titles.length
+    ? `<section class="stack">
         <div>
           <p class="eyebrow">Catatan terbaru</p>
           <h2>Baru masuk arsip</h2>
@@ -259,12 +263,15 @@ export async function initDashboard(main, redirect) {
     <div class="page-head page-head--title">
       <div>
         <p class="eyebrow">Dashboard · Bioskop pribadimu</p>
-        <h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>
+        ${titles.length
+          ? `<h1 class="headline headline--compact">Selamat datang kembali, <em>${name}.</em></h1>`
+          : '<h1 class="headline">Arsip tontonanmu, bukan daftar <em>orang lain.</em></h1>'}
       </div>
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack stack--lg">
       ${summary}
+      ${continueSection}
       <div class="stats">
         ${stat('Total judul', titles.length)}
         ${stat('Tamat', byStatus.selesai)}
@@ -298,10 +305,12 @@ export async function initDashboard(main, redirect) {
 
   // +1 episode optimistic bersama: tombol kartu, tombol hero, geser kanan.
   const savers = new Map();
+  const queues = createQueueById();
+  const mutateTitle = (t, patch) => queues.for(t.id).enqueue(() => updateTitle(t.id, patch));
   function saverFor(t) {
     if (!savers.has(t.id)) {
       savers.set(t.id, createOptimisticSaver({
-        save: (episode) => updateTitle(t.id, { current_episode: episode }),
+        save: (episode) => mutateTitle(t, { current_episode: episode }),
         rollback: (episode) => { t.current_episode = episode; syncProgress(t); },
         onError: (err) => {
           if (redirect && handleAuthError(err, redirect)) return;
@@ -330,16 +339,9 @@ export async function initDashboard(main, redirect) {
     saver.schedule(next, prev);
     showUndoToast(`Episode ${next} ditandai`, {
       onUndo: () => {
-        const wasPending = saver.cancelPending();
         t.current_episode = prev;
         syncProgress(t);
-        if (!wasPending) {
-          updateTitle(t.id, { current_episode: prev }).catch(() => {
-            t.current_episode = next;
-            syncProgress(t);
-            showUndoToast('Gagal mengurungkan.');
-          });
-        }
+        saver.undoTo(prev, next);
       },
     });
   }
@@ -361,7 +363,7 @@ export async function initDashboard(main, redirect) {
     const patch = { status: 'selesai' };
     if (!prevFinished) patch.finished_on = new Date().toISOString().slice(0, 10);
     let undone = false;
-    updateTitle(t.id, patch).catch((err) => {
+    mutateTitle(t, patch).catch((err) => {
       if (undone) return;
       t.status = prevStatus;
       if (stampEl) {
@@ -381,7 +383,7 @@ export async function initDashboard(main, redirect) {
           stampEl.textContent = label;
           stampEl.className = `stamp ${cls}`;
         }
-        updateTitle(t.id, { status: prevStatus, finished_on: prevFinished }).catch(() => {
+        mutateTitle(t, { status: prevStatus, finished_on: prevFinished }).catch(() => {
           showUndoToast('Gagal mengurungkan.');
         });
       },
@@ -391,7 +393,7 @@ export async function initDashboard(main, redirect) {
     const t = byId.get(card.dataset.card);
     if (!t) return;
     attachSwipe(card, {
-      onPlus: () => { if (t.type === 'series') plusEpisode(t); },
+      onPlus: () => { if (t.type === 'series') plusEpisode(t); else markDone(t, card); },
       onDone: () => markDone(t, card),
     });
   });
@@ -471,7 +473,13 @@ export async function initDashboard(main, redirect) {
         }
         playArchive();
         markOwned(i, title?.id);
-        showUndoToast(`"${r.title}" masuk arsip.`);
+        showUndoToast(`"${r.title}" masuk arsip sebagai Mau ditonton.`, {
+          duration: 7000,
+          actions: title?.id ? [
+            { label: 'Sedang ditonton', onClick: () => updateTitle(title.id, { status: 'sedang_ditonton' }).then(() => showUndoToast('Status diubah: Sedang ditonton.')).catch(() => showUndoToast('Gagal mengubah status.')) },
+            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: new Date().toISOString().slice(0, 10) }).then(() => showUndoToast('Status diubah: Selesai.')).catch(() => showUndoToast('Gagal mengubah status.')) },
+          ] : [],
+        });
       });
     });
   })().catch(() => {});

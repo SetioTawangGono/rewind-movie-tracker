@@ -1,4 +1,5 @@
 import { handleScoresRequest } from '../_shared/scores.js';
+import { clientIpFromHeaders } from '../_shared/resilience.js';
 
 const corsHeaders = {
   'Content-Type': 'application/json',
@@ -26,6 +27,8 @@ Deno.serve(async (req) => {
   const { status, json } = await handleScoresRequest(body, fetch, {
     mdblistKey: Deno.env.get('MDBLIST_KEY') ?? '',
     zapiKey: Deno.env.get('ZAPI_KEY') ?? '',
-  });
-  return new Response(JSON.stringify(json), { status, headers: corsHeaders });
+  }, { clientIp: clientIpFromHeaders(req.headers) });
+  const headers = { ...corsHeaders };
+  if (json?.retry_after_seconds) headers['Retry-After'] = String(json.retry_after_seconds);
+  return new Response(JSON.stringify(json), { status, headers });
 });

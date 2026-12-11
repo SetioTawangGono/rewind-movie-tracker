@@ -31,7 +31,7 @@ export async function ensureAvailability(t, country, invoke, now = new Date(), s
     try {
       await save(t.id, {
         availability,
-        availability_updated_at: now.toISOString(),
+        availability_updated_at: availability.updated_at ?? now.toISOString(),
       });
     } catch {
       // Gagal menyimpan cache tidak boleh menghilangkan hasil yang sudah didapat.

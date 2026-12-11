@@ -1,4 +1,5 @@
 import { handleAvailabilityRequest } from '../_shared/availability.js';
+import { clientIpFromHeaders } from '../_shared/resilience.js';
 
 const corsHeaders = {
   'Content-Type': 'application/json',
@@ -27,6 +28,9 @@ Deno.serve(async (req) => {
     body,
     fetch,
     Deno.env.get('RAPIDAPI_KEY') ?? '',
+    { clientIp: clientIpFromHeaders(req.headers) },
   );
-  return new Response(JSON.stringify(json), { status, headers: corsHeaders });
+  const headers = { ...corsHeaders };
+  if (json?.retry_after_seconds) headers['Retry-After'] = String(json.retry_after_seconds);
+  return new Response(JSON.stringify(json), { status, headers });
 });

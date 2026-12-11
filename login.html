@@ -7,7 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&amp;family=IBM+Plex+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
-  <link rel="modulepreload" href="js/poster-assets.js">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -21,13 +20,27 @@
       box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
     .auth-wrap { background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(228,192,99,0.09), transparent 60%), #0A0A0C; }
     .auth-card h1 { font-size: 28px; }
+    .password-row { display: flex; gap: 8px; }
+    .password-row .input { flex: 1; min-width: 0; }
+    .password-toggle { padding: 0 16px; }
+    .auth-forgot { background: none; border: 0; cursor: pointer; color: #E4C063; font: inherit; font-size: 14px; padding: 4px; justify-self: center; }
+    .auth-forgot:hover { text-decoration: underline; }
+    .auth-note { color: #A8A29E; font-size: 14px; line-height: 1.55; margin: 0; }
+    .auth-success { color: #E4C063; font-size: 14px; line-height: 1.55; }
     .auth-collage { position: absolute; inset: 0; pointer-events: none; }
     .auth-wrap::after { content: ''; position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(ellipse 62% 58% at 50% 52%, rgba(10,10,12,0.88), rgba(10,10,12,0.35) 62%, rgba(10,10,12,0.72)); }
     .auth-collage__tile { background: #141416; position: absolute; width: 168px; aspect-ratio: 2/3; border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; overflow: hidden; box-shadow: 0 28px 60px rgba(0,0,0,0.65); opacity: 0.58;
       transform: translate3d(calc(var(--px, 0) * var(--d, 10px)), calc(var(--py, 0) * var(--d, 10px)), 0) rotate(var(--r, 0deg));
       transition: transform 0.45s var(--ease-out); will-change: transform; }
-    .auth-collage__tile img { width: 100%; height: 100%; object-fit: cover; display: block; animation: auth-float 7s ease-in-out infinite alternate; }
+    .auth-collage__tile { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 16px;
+      font-family: var(--font-display); font-weight: 700; font-size: 25px; line-height: 1.05; color: #F3EFE8;
+      background: linear-gradient(160deg, #2A2118, #141416 62%); }
+    .auth-collage__tile small { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #E4C063; }
+    .auth-collage__tile:nth-child(2n) { background: linear-gradient(160deg, #1D2733, #141416 62%); }
+    .auth-collage__tile:nth-child(3n) { background: linear-gradient(160deg, #33202A, #141416 62%); }
+    .auth-collage__tile:nth-child(4n) { background: linear-gradient(160deg, #20302A, #141416 62%); }
+    .auth-collage__tile > * { animation: auth-float 7s ease-in-out infinite alternate; }
     @keyframes auth-float { from { transform: translateY(-9px) scale(1.04); } to { transform: translateY(9px) scale(1.04); } }
     .auth-collage__tile:nth-child(1) { left: 3%; top: 6%; --r: -8deg; --d: 16px; }
     .auth-collage__tile:nth-child(1) img { animation-duration: 6.4s; }
@@ -57,7 +70,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .auth-collage__tile { transition: none; transform: rotate(var(--r, 0deg)); }
-      .auth-collage__tile img { animation: none; }
+      .auth-collage__tile > * { animation: none; }
     }
   </style>
 </head>
@@ -65,16 +78,16 @@
   <div class="splash" aria-hidden="true"><div class="splash__logo">Rewind<b>.</b></div><div class="splash__bar"><i></i></div></div>
   <div class="auth-wrap">
     <div class="auth-collage" aria-hidden="true">
-      <div class="auth-collage__tile"><img data-poster="parasite" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="dune-part-two" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="interstellar" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="inception" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="the-dark-knight" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="pulp-fiction" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="fight-club" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="past-lives" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="se7en" alt="" loading="eager" decoding="async"></div>
-      <div class="auth-collage__tile"><img data-poster="the-green-mile" alt="" loading="eager" decoding="async"></div>
+      <div class="auth-collage__tile"><small>2019 · Tamat</small><span>Parasite</span></div>
+      <div class="auth-collage__tile"><small>2024 · Jalan</small><span>Dune: Part Two</span></div>
+      <div class="auth-collage__tile"><small>2014 · Tamat</small><span>Interstellar</span></div>
+      <div class="auth-collage__tile"><small>2010 · Mau</small><span>Inception</span></div>
+      <div class="auth-collage__tile"><small>2008 · Tamat</small><span>The Dark Knight</span></div>
+      <div class="auth-collage__tile"><small>1994 · Mau</small><span>Pulp Fiction</span></div>
+      <div class="auth-collage__tile"><small>1999 · Jalan</small><span>Fight Club</span></div>
+      <div class="auth-collage__tile"><small>2023 · Mau</small><span>Past Lives</span></div>
+      <div class="auth-collage__tile"><small>1995 · Tamat</small><span>Se7en</span></div>
+      <div class="auth-collage__tile"><small>1999 · Tamat</small><span>The Green Mile</span></div>
     </div>
     <div style="text-align:center;position:relative;z-index:1">
       <a class="brand auth-brand" href="index.html" aria-label="Rewind">Rewind<b>.</b></a>
@@ -94,61 +107,129 @@
           <label for="email">Email</label>
           <input class="input" id="email" type="email" autocomplete="email" required placeholder="nama@email.com">
         </div>
-        <div class="field">
-          <label for="password">Kata sandi</label>
-          <input class="input" id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+        <div class="field" id="password-field">
+          <label for="password" id="password-label">Kata sandi</label>
+          <div class="password-row">
+            <input class="input" id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+            <button class="btn btn--ghost password-toggle" id="password-toggle" type="button" aria-pressed="false">Lihat</button>
+          </div>
         </div>
+        <div class="field" id="confirm-field" hidden>
+          <label for="password-confirm">Ulangi kata sandi baru</label>
+          <input class="input" id="password-confirm" type="password" autocomplete="new-password" minlength="6" placeholder="••••••••">
+        </div>
+        <p class="auth-note" id="auth-note" hidden></p>
         <p class="form-error" id="auth-error" role="alert" hidden></p>
         <button class="btn" id="auth-submit" type="submit">Masuk</button>
+        <button class="auth-forgot" id="auth-forgot" type="button">Lupa kata sandi?</button>
+        <button class="auth-forgot" id="auth-back" type="button" hidden>Kembali masuk</button>
       </form>
     </div>
   </div>
 
   <script type="module">
-    import { applyPosterAssets } from './js/poster-assets.js';
-    import { getSession, signIn, signUp } from './js/auth.js';
+    import { getSession, signIn, signUp, signOut, requestPasswordReset, updatePassword, onAuthStateChange } from './js/auth.js';
+    import { redirectIfSignedIn } from './js/guard.js';
     import { attachGlobalSounds, playChip, playError, playLogin, playToastSuccess } from './js/ui/sound.js';
 
     attachGlobalSounds();
-
-    applyPosterAssets();
-    import { redirectIfSignedIn } from './js/guard.js';
-
     const redirect = (u) => { location.href = u; };
-    redirectIfSignedIn({ getSession, redirect });
 
-    let mode = location.hash === '#daftar' ? 'daftar' : 'masuk';
+    // Tautan reset email kembali ke halaman ini dengan sesi recovery.
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+    let mode = hashParams.get('type') === 'recovery'
+      ? 'reset'
+      : location.hash === '#daftar' ? 'daftar' : 'masuk';
+    if (mode !== 'reset') redirectIfSignedIn({ getSession, redirect });
+
     const title = document.getElementById('auth-title');
     const submit = document.getElementById('auth-submit');
     const errorEl = document.getElementById('auth-error');
+    const noteEl = document.getElementById('auth-note');
     const tabMasuk = document.getElementById('tab-masuk');
     const tabDaftar = document.getElementById('tab-daftar');
+    const emailEl = document.getElementById('email');
+    const passwordEl = document.getElementById('password');
+    const passwordField = document.getElementById('password-field');
+    const passwordLabel = document.getElementById('password-label');
+    const confirmField = document.getElementById('confirm-field');
+    const confirmEl = document.getElementById('password-confirm');
+    const forgotBtn = document.getElementById('auth-forgot');
+    const backBtn = document.getElementById('auth-back');
+
+    const MODE_UI = {
+      masuk: { title: 'Masuk', submit: 'Masuk', note: '' },
+      daftar: { title: 'Daftar', submit: 'Daftar', note: '' },
+      lupa: {
+        title: 'Lupa kata sandi',
+        submit: 'Kirim tautan reset',
+        note: 'Masukkan email akunmu. Kami kirim tautan untuk menyetel kata sandi baru.',
+      },
+      reset: {
+        title: 'Setel kata sandi baru',
+        submit: 'Simpan kata sandi baru',
+        note: 'Kamu datang dari tautan reset email. Buat kata sandi baru untuk arsipmu.',
+      },
+    };
 
     function setMode(m) {
       mode = m;
-      const masuk = m === 'masuk';
-      title.textContent = masuk ? 'Masuk' : 'Daftar';
-      submit.textContent = masuk ? 'Masuk' : 'Daftar';
-      tabMasuk.setAttribute('aria-selected', String(masuk));
-      tabDaftar.setAttribute('aria-selected', String(!masuk));
+      const ui = MODE_UI[m];
+      title.textContent = ui.title;
+      submit.textContent = ui.submit;
+      tabMasuk.setAttribute('aria-selected', String(m === 'masuk'));
+      tabDaftar.setAttribute('aria-selected', String(m === 'daftar'));
+      emailEl.closest('.field').hidden = m === 'reset';
+      passwordField.hidden = m === 'lupa';
+      confirmField.hidden = m !== 'reset';
+      passwordLabel.textContent = m === 'reset' ? 'Kata sandi baru' : 'Kata sandi';
+      passwordEl.autocomplete = m === 'masuk' ? 'current-password' : 'new-password';
+      forgotBtn.hidden = m !== 'masuk';
+      backBtn.hidden = !(m === 'lupa' || m === 'reset');
+      noteEl.textContent = ui.note;
+      noteEl.hidden = !ui.note;
       errorEl.hidden = true;
+      errorEl.className = 'form-error';
     }
 
     tabMasuk.addEventListener('click', () => { playChip(); setMode('masuk'); });
     tabDaftar.addEventListener('click', () => { playChip(); setMode('daftar'); });
+    forgotBtn.addEventListener('click', () => { playChip(); setMode('lupa'); emailEl.focus(); });
+    backBtn.addEventListener('click', () => { playChip(); setMode('masuk'); });
     setMode(mode);
+
+    onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setMode('reset');
+    });
+
+    const toggle = document.getElementById('password-toggle');
+    toggle.addEventListener('click', () => {
+      const show = passwordEl.type === 'password';
+      passwordEl.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Sembunyi' : 'Lihat';
+      toggle.setAttribute('aria-pressed', String(show));
+      passwordEl.focus();
+    });
 
     const ERROR_MESSAGES = {
       invalid_credentials: 'Email atau kata sandi salah.',
       email_not_confirmed: 'Email belum dikonfirmasi. Buka kotak masuk email, klik tautan konfirmasi, lalu masuk.',
       user_already_exists: 'Email sudah terdaftar. Coba masuk.',
-      weak_password: 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.',
+      weak_password: 'Kata sandi terlalu lemah. Pakai minimal 6 karakter, campur huruf dan angka.',
       validation_failed: 'Periksa lagi email dan kata sandimu, lalu coba lagi.',
       over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+      same_password: 'Kata sandi baru harus beda dari yang lama.',
     };
 
     function showError(text) {
       playError();
+      errorEl.className = 'form-error';
+      errorEl.textContent = text;
+      errorEl.hidden = false;
+    }
+    function showSuccess(text) {
+      playToastSuccess();
+      errorEl.className = 'auth-success';
       errorEl.textContent = text;
       errorEl.hidden = false;
     }
@@ -156,51 +237,77 @@
     document.getElementById('auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       errorEl.hidden = true;
-      const email = document.getElementById('email').value.trim();
-      const password = document.getElementById('password').value;
+      const email = emailEl.value.trim();
+      const password = passwordEl.value;
 
-      if (!email) {
-        showError('Email wajib diisi.');
-        document.getElementById('email').focus();
-        return;
+      if (mode !== 'reset') {
+        if (!email) { showError('Email wajib diisi.'); emailEl.focus(); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showError('Format email tidak valid. Contoh: nama@email.com');
+          emailEl.focus();
+          return;
+        }
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showError('Format email tidak valid. Contoh: nama@email.com');
-        document.getElementById('email').focus();
-        return;
+      if (mode !== 'lupa') {
+        if (!password) { showError('Kata sandi wajib diisi.'); passwordEl.focus(); return; }
+        if (password.length < 6) {
+          showError('Kata sandi minimal 6 karakter.');
+          passwordEl.focus();
+          return;
+        }
       }
-      if (!password) {
-        showError('Kata sandi wajib diisi.');
-        document.getElementById('password').focus();
-        return;
-      }
-      if (password.length < 6) {
-        showError('Kata sandi minimal 6 karakter.');
-        document.getElementById('password').focus();
+      if (mode === 'reset' && confirmEl.value !== password) {
+        showError('Ulangi kata sandi tidak sama.');
+        confirmEl.focus();
         return;
       }
 
       submit.disabled = true;
-      const result = mode === 'masuk' ? await signIn(email, password) : await signUp(email, password);
-      submit.disabled = false;
-
-      if (result.error) {
-        showError(ERROR_MESSAGES[result.code] ?? 'Terjadi kesalahan saat memproses permintaan. Coba lagi.');
-        return;
+      try {
+        if (mode === 'lupa') {
+          const result = await requestPasswordReset(email, `${location.origin}${location.pathname}`);
+          if (result.error && result.code === 'over_request_rate_limit') {
+            showError(ERROR_MESSAGES.over_request_rate_limit);
+            return;
+          }
+          // Pesan netral: tidak membocorkan email terdaftar atau tidak.
+          setMode('masuk');
+          showSuccess('Kalau email itu terdaftar, tautan reset sudah dikirim. Cek kotak masuk dan folder spam, lalu klik tautannya.');
+          return;
+        }
+        if (mode === 'reset') {
+          const result = await updatePassword(password);
+          if (result.error) {
+            showError(ERROR_MESSAGES[result.code] ?? 'Gagal menyetel kata sandi baru. Tautan mungkin kedaluwarsa, minta tautan reset baru dari Lupa kata sandi.');
+            return;
+          }
+          await signOut();
+          setMode('masuk');
+          passwordEl.value = '';
+          confirmEl.value = '';
+          showSuccess('Kata sandi baru tersimpan. Masuk dengan kata sandi barumu.');
+          return;
+        }
+        const result = mode === 'masuk' ? await signIn(email, password) : await signUp(email, password);
+        if (result.error) {
+          showError(ERROR_MESSAGES[result.code] ?? 'Terjadi kesalahan saat memproses permintaan. Coba lagi.');
+          return;
+        }
+        if (result.needsConfirm) {
+          setMode('masuk');
+          showSuccess('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.');
+          return;
+        }
+        playLogin();
+        setTimeout(() => redirect('dashboard.html'), 420);
+      } catch {
+        showError('Jaringan bermasalah. Coba lagi sebentar.');
+      } finally {
+        submit.disabled = false;
       }
-
-      if (result.needsConfirm) {
-        playToastSuccess();
-        setMode('masuk');
-        errorEl.textContent = 'Akun dibuat. Cek email untuk konfirmasi, lalu masuk.';
-        errorEl.hidden = false;
-        return;
-      }
-
-      playLogin();
-      setTimeout(() => redirect('dashboard.html'), 420);
     });
-    /* Parallax poster mengikuti mouse, desktop saja */
+
+    /* Parallax kolase mengikuti mouse, desktop saja */
     const wrap = document.querySelector('.auth-wrap');
     if (matchMedia('(hover: hover) and (pointer: fine)').matches
         && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

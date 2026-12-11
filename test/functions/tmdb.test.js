@@ -291,7 +291,7 @@ test('mapExtras series: kreator, durasi episode, kosong aman', async () => {
   const extras = mapExtras({ created_by: [{ name: 'Kreator' }], episode_run_time: [47] }, 'series');
   assert.equal(extras.director, 'Kreator');
   assert.equal(extras.runtime_minutes, 47);
-  assert.deepEqual(mapExtras({}, 'film'), { cast: [], director: null, trailer_key: null, runtime_minutes: null });
+  assert.deepEqual(mapExtras({}, 'film'), { cast: [], director: null, trailer_key: null, trailer_official: false, runtime_minutes: null });
 });
 
 test('details: metadata id-ID, extras en-US nama Latin dan trailer resmi', async () => {
@@ -338,7 +338,7 @@ test('details: extras en-US gagal tidak menggagalkan metadata', async () => {
     const res = await handleTmdbRequest({ mode: 'details', tmdb_id: 496243, type: 'film' }, fn, 'SECRET');
     assert.equal(res.status, 200);
     assert.equal(res.json.metadata.title, 'Parasite');
-    assert.deepEqual(res.json.extras, { cast: [], director: null, trailer_key: null, runtime_minutes: 132 });
+    assert.deepEqual(res.json.extras, { cast: [], director: null, trailer_key: null, trailer_official: false, runtime_minutes: 132 });
   }
 });
 

@@ -7,6 +7,15 @@
  * Kunci hanya hidup di secret Edge Function, tidak pernah ke frontend.
  */
 
+import {
+  fetchWithTimeout,
+  createTtlCache,
+  createRateLimiter,
+  scopedState,
+  rateLimitGate,
+  httpsUrlOrNull,
+} from './resilience.js';
+
 const ZAPI_BASE = 'https://api.zapi.ink';
 const MDBLIST_BASE = 'https://api.mdblist.com';
 
@@ -94,8 +103,7 @@ function text(value, max = 500) {
 }
 
 function url(value) {
-  const trimmed = text(value, 500);
-  return trimmed && /^https?:\/\//i.test(trimmed) ? trimmed : null;
+  return httpsUrlOrNull(text(value, 500));
 }
 
 /**
@@ -103,14 +111,16 @@ function url(value) {
  * JSON rusak) jadi null, tidak menggagalkan sumber lain.
  * Envelope Zapi: { project, data, timestamp }.
  */
-async function fetchZapi(fetchFn, apiKey, path) {
+async function fetchZapi(fetchFn, apiKey, path, ctx = {}) {
   let res;
   try {
-    res = await fetchFn(`${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } });
+    res = await fetchWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
   } catch {
     return null;
   }
-  if (!res || res.status >= 400) return null;
+  if (!res) return null;
+  if (res.status === 429) { ctx.rateLimited = true; return null; }
+  if (res.status >= 400) return null;
   try {
     const json = await res.json();
     return json?.data ?? json ?? null;
@@ -119,7 +129,7 @@ async function fetchZapi(fetchFn, apiKey, path) {
   }
 }
 
-async function fetchImdb(fetchFn, apiKey, title, year, type) {
+async function fetchImdb(fetchFn, apiKey, title, year, type, ctx = {}) {
   const params = new URLSearchParams({
     q: title,
     type: type === 'film' ? 'movie' : 'tv-series',
@@ -132,6 +142,7 @@ async function fetchImdb(fetchFn, apiKey, title, year, type) {
     fetchFn,
     apiKey,
     `/v1/movie:imdb/advanced-search?${params.toString()}`,
+    ctx,
   );
   const results = Array.isArray(data?.results) ? data.results : [];
   const hit = results.find((r) => isTitleMatch(r?.title, r?.year, title, year));
@@ -148,7 +159,7 @@ async function fetchImdb(fetchFn, apiKey, title, year, type) {
   };
 }
 
-async function fetchRottenTomatoes(fetchFn, apiKey, title, year, type) {
+async function fetchRottenTomatoes(fetchFn, apiKey, title, year, type, ctx = {}) {
   const base = slugify(title, '_');
   if (!base) return null;
   // Pola slug RT: film memakai tahun (parasite_2019), series polos (breaking_bad).
@@ -158,6 +169,7 @@ async function fetchRottenTomatoes(fetchFn, apiKey, title, year, type) {
     fetchFn,
     apiKey,
     `/v1/movie:rotten-tomatoes/${kind}/${encodeURIComponent(slug)}`,
+    ctx,
   );
   if (!data || !isTitleMatch(data.title, data.year, title, year)) return null;
 
@@ -174,7 +186,7 @@ async function fetchRottenTomatoes(fetchFn, apiKey, title, year, type) {
   };
 }
 
-async function fetchMetacritic(fetchFn, apiKey, title, year, type) {
+async function fetchMetacritic(fetchFn, apiKey, title, year, type, ctx = {}) {
   const slug = slugify(title, '-');
   if (!slug) return null;
   const kind = type === 'film' ? 'movie' : 'tv';
@@ -182,6 +194,7 @@ async function fetchMetacritic(fetchFn, apiKey, title, year, type) {
     fetchFn,
     apiKey,
     `/v1/movie:metacritic/${kind}/${encodeURIComponent(slug)}`,
+    ctx,
   );
   if (!data || !isTitleMatch(data.title, data.year, title, year)) return null;
 
@@ -197,7 +210,7 @@ async function fetchMetacritic(fetchFn, apiKey, title, year, type) {
   };
 }
 
-async function fetchLetterboxd(fetchFn, apiKey, title, year, type) {
+async function fetchLetterboxd(fetchFn, apiKey, title, year, type, ctx = {}) {
   if (type !== 'film') return null; // Letterboxd hanya film.
   const base = slugify(title, '-');
   if (!base) return null;
@@ -208,6 +221,7 @@ async function fetchLetterboxd(fetchFn, apiKey, title, year, type) {
       fetchFn,
       apiKey,
       `/v1/movie:letterboxd/film/${encodeURIComponent(slug)}`,
+      ctx,
     );
     if (!data || !isTitleMatch(data.title, data.year, title, year)) continue;
     const rating = num(data.rating);
@@ -241,17 +255,22 @@ function ratingValue(entry, scoreDivisor, allowZero = false) {
  * Bentuk field bisa bervariasi, jadi semua dibaca defensif. Judul/tahun
  * hasil divalidasi bila field-nya ada; tidak cocok = seluruh hasil dibuang.
  */
-async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type) {
+async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}) {
   const kind = type === 'film' ? 'movie' : 'show';
   let res;
   try {
-    res = await fetchFn(
+    res = await fetchWithTimeout(
+      fetchFn,
       `${MDBLIST_BASE}/tmdb/${kind}/${tmdbId}?apikey=${encodeURIComponent(apiKey)}`,
+      {},
+      ctx.timeoutMs,
     );
   } catch {
     return null;
   }
-  if (!res || res.status >= 400) return null;
+  if (!res) return null;
+  if (res.status === 429) { ctx.rateLimited = true; return null; }
+  if (res.status >= 400) return null;
   let data;
   try {
     data = await res.json();
@@ -342,7 +361,7 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type) {
  *   Tanpa keduanya: panel sembunyi, bukan error.
  * @returns {Promise<{status: number, json: object}>}
  */
-export async function handleScoresRequest(body, fetchFn, keys) {
+export async function handleScoresRequest(body, fetchFn, keys, opts = {}) {
   const title = typeof body?.title === 'string' ? body.title.trim() : '';
   const type = body?.type;
   const year = body?.year ?? null;
@@ -358,6 +377,21 @@ export async function handleScoresRequest(body, fetchFn, keys) {
     return { status: 400, json: { error: 'bad_request' } };
   }
 
+  const state = scopedState(fetchFn, () => ({
+    cache: createTtlCache({ maxEntries: 300 }),
+    limiter: createRateLimiter({ limit: 90, windowMs: 60_000 }),
+  }));
+  const cache = opts.cache === false ? null : (opts.cache ?? state.cache);
+  const limiter = opts.rateLimiter === false ? null : (opts.rateLimiter ?? state.limiter);
+  const gate = rateLimitGate(limiter, opts.clientIp);
+  if (gate) return gate;
+  const cacheKey = `scores:${type}:${tmdbId ?? ''}:${title.toLowerCase()}:${year ?? ''}`;
+  if (cache) {
+    const hit = cache.get(cacheKey);
+    if (hit) return hit;
+  }
+  const ctx = { timeoutMs: opts.timeoutMs, rateLimited: false };
+
   const mdblistKey = typeof keys === 'object' && keys ? keys.mdblistKey ?? '' : '';
   const zapiKey = typeof keys === 'string' ? keys : keys?.zapiKey ?? '';
   if (!mdblistKey && !zapiKey) {
@@ -367,7 +401,7 @@ export async function handleScoresRequest(body, fetchFn, keys) {
   // Utama: MDBList sekali panggilan, hanya bila judul punya TMDB ID.
   let scores = { ...EMPTY_SCORES };
   if (mdblistKey && tmdbId != null) {
-    scores = (await fetchMdblist(fetchFn, mdblistKey, tmdbId, title, year, type)) ??
+    scores = (await fetchMdblist(fetchFn, mdblistKey, tmdbId, title, year, type, ctx)) ??
       { ...EMPTY_SCORES };
   }
 
@@ -376,10 +410,10 @@ export async function handleScoresRequest(body, fetchFn, keys) {
   if (zapiKey) {
     const jobs = [];
     if (!scores.imdb) {
-      jobs.push(fetchImdb(fetchFn, zapiKey, title, year, type).then((v) => { scores.imdb = v; }));
+      jobs.push(fetchImdb(fetchFn, zapiKey, title, year, type, ctx).then((v) => { scores.imdb = v; }));
     }
     if (!scores.rottenTomatoes || !scores.rottenTomatoes.consensus) {
-      jobs.push(fetchRottenTomatoes(fetchFn, zapiKey, title, year, type).then((v) => {
+      jobs.push(fetchRottenTomatoes(fetchFn, zapiKey, title, year, type, ctx).then((v) => {
         if (!v) return;
         scores.rottenTomatoes = scores.rottenTomatoes
           ? {
@@ -396,17 +430,33 @@ export async function handleScoresRequest(body, fetchFn, keys) {
       }));
     }
     if (!scores.metacritic) {
-      jobs.push(fetchMetacritic(fetchFn, zapiKey, title, year, type).then((v) => {
+      jobs.push(fetchMetacritic(fetchFn, zapiKey, title, year, type, ctx).then((v) => {
         scores.metacritic = v;
       }));
     }
     if (!scores.letterboxd && type === 'film') {
-      jobs.push(fetchLetterboxd(fetchFn, zapiKey, title, year, type).then((v) => {
+      jobs.push(fetchLetterboxd(fetchFn, zapiKey, title, year, type, ctx).then((v) => {
         scores.letterboxd = v;
       }));
     }
     await Promise.all(jobs);
   }
 
-  return { status: 200, json: { scores } };
+  const hasAny = Boolean(scores.imdb || scores.rottenTomatoes || scores.metacritic || scores.letterboxd);
+  // Kuota habis bukan "tidak ada skor": bedakan ke klien dan negative-cache
+  // singkat supaya detail/pratinjau berikutnya tidak fan-out ulang membabi buta.
+  if (!hasAny && ctx.rateLimited) {
+    const limited = {
+      status: 429,
+      json: { error: 'rate_limited', retry_after_seconds: 60, scores },
+    };
+    if (cache) cache.set(cacheKey, limited, 60_000);
+    return limited;
+  }
+  const result = {
+    status: 200,
+    json: ctx.rateLimited ? { scores, warning: 'rate_limited' } : { scores },
+  };
+  if (cache) cache.set(cacheKey, result, hasAny ? 6 * 60 * 60_000 : 5 * 60_000);
+  return result;
 }

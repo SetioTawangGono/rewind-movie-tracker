@@ -317,7 +317,7 @@
   </div>
 
   <script type="module">
-    import { POSTERS, applyPosterAssets } from './js/poster-assets.js';
+    import { applyPosterAssets } from './js/poster-assets.js';
     import { supabase } from './js/supabase.js';
     import { attachGlobalSounds } from './js/ui/sound.js';
     import { applyMotionPref } from './js/ui/motion.js';
@@ -329,30 +329,39 @@
     import { runNowPlaying, runTrending } from './js/search.js';
     import { escapeHtml } from './js/logic/escape.js';
     import { enhanceRail } from './js/rail.js';
+    import { posterWallSequence, wallCellsForWidth } from './js/logic/wall.js';
 
     const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
-    /* Dinding poster hero: aset poster lokal dulu, diganti poster now playing bila data datang */
-    const FALLBACK = ['parasite','dune-part-two','interstellar','inception','the-dark-knight','pulp-fiction','fight-club','past-lives','se7en','the-green-mile']
-      .map((name) => ({ url: POSTERS[name] }));
-    function wallHtml(posters) {
-      /* 4 baris rapat; tiap baris memuat semua poster dengan offset berbeda,
-         diulang genap sampai >= 40 sel agar separuh baris selalu menutup
-         lebar layar saat marquee bergeser -50% (tidak ada spot kosong). */
-      return [0, 1, 2, 3].map((r) => {
-        const start = (r * 3) % posters.length;
-        const base = [...posters.slice(start), ...posters.slice(0, start)];
-        let reps = Math.ceil(40 / base.length);
-        if (reps % 2) reps += 1;
-        const seq = Array.from({ length: reps }, () => base).flat();
-        const cells = seq.map((p) =>
-          `<div class="hero__poster"><img src="${escapeHtml(p.url)}" alt="" loading="lazy"></div>`
-        ).join('');
-        return `<div class="hero__row${r % 2 ? ' hero__row--rev' : ''}">${cells}</div>`;
-      }).join('');
-    }
+    /* Dinding poster hero: sel statis HTML dipakai ulang; poster now
+       playing dibangun sebagai node DOM (clone), bukan string innerHTML
+       raksasa berisi data URI berulang. Mobile dipangkas selnya. */
     const wall = document.getElementById('hero-wall');
-    wall.innerHTML = wallHtml(FALLBACK);
+    const wallTarget = wallCellsForWidth(innerWidth);
+    if (wallTarget < 40) {
+      [...wall.querySelectorAll('.hero__row')].forEach((row, i) => {
+        if (i >= 3) { row.remove(); return; }
+        [...row.children].slice(wallTarget).forEach((cell) => cell.remove());
+      });
+    }
+    function buildWall(posters) {
+      const rows = [0, 1, 2, 3].slice(0, wallTarget < 40 ? 3 : 4).map((r) => {
+        const row = document.createElement('div');
+        row.className = `hero__row${r % 2 ? ' hero__row--rev' : ''}`;
+        for (const poster of posterWallSequence(posters, r, wallTarget)) {
+          const cell = document.createElement('div');
+          cell.className = 'hero__poster';
+          const img = document.createElement('img');
+          img.src = poster.url;
+          img.alt = '';
+          img.loading = 'lazy';
+          cell.appendChild(img);
+          row.appendChild(cell);
+        }
+        return row;
+      });
+      wall.replaceChildren(...rows);
+    }
 
     function ratingText(r) {
       return r == null ? '' : ` · <b>★ ${String(r.toFixed(1)).replace('.', ',')}</b>`;
@@ -405,7 +414,7 @@
         el.addEventListener('click', () => openStripPreview(results[Number(el.dataset.stripPreview)]));
       });
       const posters = results.filter((r) => r.poster_url).map((r) => ({ url: r.poster_url }));
-      if (posters.length >= 6) wall.innerHTML = wallHtml(posters);
+      if (posters.length >= 6) buildWall(posters);
     })();
 
     /* Scroll reveal per bagian */
