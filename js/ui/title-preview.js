@@ -98,18 +98,19 @@ export function openTitlePreview(result, opts = {}) {
           </div>
         </section>
         <div class="preview__layout">
-          <div class="preview__main">
-            <section class="detail-block preview__block">
-              <p class="eyebrow">Sinopsis</p>
-              <p class="preview__overview" data-preview-overview>${result.overview ? escapeHtml(result.overview) : 'Memuat sinopsis…'}</p>
-            </section>
-            <div data-preview-cast></div>
-            <div data-preview-trailer-wrap></div>
-          </div>
-          <aside class="preview__aside">
+          <section class="detail-block preview__block">
+            <p class="eyebrow">Sinopsis</p>
+            <p class="preview__overview" data-preview-overview>${result.overview ? escapeHtml(result.overview) : 'Memuat sinopsis…'}</p>
+          </section>
+          <div class="preview__panels">
             <section class="scores detail-card" data-preview-scores hidden></section>
-            <section class="detail__avail detail-card" data-preview-availability hidden></section>
-          </aside>
+            <div class="preview__panel-stack">
+              <section class="detail__avail detail-card" data-preview-availability hidden></section>
+              <section class="detail-card preview__meta-card" data-preview-meta-card><p class="eyebrow">Ringkasan</p><dl class="preview__meta-list"><div><dt>Tipe</dt><dd>${escapeHtml(TYPE_LABEL[result.type] ?? result.type)}</dd></div>${result.year ? `<div><dt>Tahun</dt><dd>${escapeHtml(String(result.year))}</dd></div>` : ''}</dl></section>
+            </div>
+          </div>
+          <div data-preview-cast></div>
+          <div data-preview-trailer-wrap></div>
         </div>
       </div>
     </div>`;
@@ -255,6 +256,18 @@ export function openTitlePreview(result, opts = {}) {
       (shown.genres ?? []).map((g) => genreLabel(g)).join(', ') || null,
     ].filter((part) => part != null && part !== '');
     backdrop.querySelector('[data-preview-meta]').textContent = metaParts.join(' · ');
+    const metaRows = [
+      ['Tipe', TYPE_LABEL[shown.type] ?? shown.type],
+      ['Tahun', shown.year],
+      ['Durasi', extras?.runtime_minutes ? `${formatRuntimeID(extras.runtime_minutes)}${shown.type === 'series' ? '/episode' : ''}` : null],
+      ['Season', shown.type === 'series' ? shown.total_seasons : null],
+      ['Episode', shown.type === 'series' ? shown.total_episodes : null],
+      ['Genre', (shown.genres ?? []).map((g) => genreLabel(g)).join(', ') || null],
+      [shown.type === 'series' ? 'Kreator' : 'Sutradara', extras?.director],
+    ].filter(([, v]) => v != null && v !== '');
+    backdrop.querySelector('[data-preview-meta-card]').innerHTML =
+      `<p class="eyebrow">Ringkasan</p><dl class="preview__meta-list">${metaRows.map(([k, v]) =>
+        `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('')}</dl>`;
     backdrop.querySelector('[data-preview-overview]').textContent =
       shown.overview || 'Tanpa sinopsis dari TMDB.';
 
