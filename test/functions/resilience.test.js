@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fetchWithTimeout, createTtlCache, createRateLimiter,
+  fetchWithTimeout, fetchJsonWithTimeout, createTtlCache, createRateLimiter,
   clientIpFromHeaders, httpsUrlOrNull,
 } from '../../supabase/functions/_shared/resilience.js';
 import { handleTmdbRequest, mapExtras } from '../../supabase/functions/_shared/tmdb.js';
@@ -173,4 +173,25 @@ test('skor parsial warning rate_limited hanya di-cache menit', async () => {
   now += 3 * 60_000;
   await handleScoresRequest(body, zapi429, { mdblistKey: 'm', zapiKey: 'z' }, opts);
   assert.ok(calls > callsAfterFirst);
+});
+
+test('fetchJsonWithTimeout: body menggantung ikut timeout', async () => {
+  const fn = async () => ({ status: 200, json: () => new Promise(() => {}) });
+  await assert.rejects(fetchJsonWithTimeout(fn, 'https://x/body', {}, 20), /upstream_timeout/);
+});
+
+test('fetchJsonWithTimeout: request konkuren identik di-coalesce', async () => {
+  let calls = 0;
+  const fn = async () => {
+    calls += 1;
+    await new Promise((r) => setTimeout(r, 20));
+    return { status: 200, json: async () => ({ n: calls }) };
+  };
+  const [a, b] = await Promise.all([
+    fetchJsonWithTimeout(fn, 'https://x/sama', {}, 1000),
+    fetchJsonWithTimeout(fn, 'https://x/sama', {}, 1000),
+  ]);
+  assert.equal(calls, 1);
+  assert.deepEqual(a.data, { n: 1 });
+  assert.deepEqual(b.data, { n: 1 });
 });

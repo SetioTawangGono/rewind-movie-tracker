@@ -8,7 +8,7 @@
  */
 
 import {
-  fetchWithTimeout,
+  fetchJsonWithTimeout,
   createTtlCache,
   createRateLimiter,
   scopedState,
@@ -114,21 +114,16 @@ function url(value) {
 async function fetchZapi(fetchFn, apiKey, path, ctx = {}) {
   let res;
   try {
-    res = await fetchWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
+    res = await fetchJsonWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
   } catch {
     ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  if (!res || res.status === 0) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
-  try {
-    const json = await res.json();
-    return json?.data ?? json ?? null;
-  } catch {
-    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
-    return null;
-  }
+  if (res.status >= 400 || res.jsonError) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  const json = res.data;
+  return json?.data ?? json ?? null;
 }
 
 async function fetchImdb(fetchFn, apiKey, title, year, type, ctx = {}) {
@@ -262,7 +257,7 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}
   const kind = type === 'film' ? 'movie' : 'show';
   let res;
   try {
-    res = await fetchWithTimeout(
+    res = await fetchJsonWithTimeout(
       fetchFn,
       `${MDBLIST_BASE}/tmdb/${kind}/${tmdbId}?apikey=${encodeURIComponent(apiKey)}`,
       {},
@@ -272,16 +267,10 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}
     ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  if (!res || res.status === 0) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
-    return null;
-  }
+  if (res.status >= 400 || res.jsonError) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  const data = res.data;
   if (!data || typeof data !== 'object') return null;
 
   const resultTitle = text(data.title) ?? text(data.name);

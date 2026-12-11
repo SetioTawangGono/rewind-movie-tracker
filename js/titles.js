@@ -35,19 +35,18 @@ export async function addTitle(m) {
 }
 
 /** @returns {Promise<import('./types.js').Title>} */
-export async function updateTitle(id, patch) {
-  const { data, error } = await supabase
-    .from('titles')
-    .update(patch)
-    .eq('id', id)
-    .select()
-    .single();
+export async function updateTitle(id, patch, signal) {
+  let query = supabase.from('titles').update(patch).eq('id', id);
+  if (signal && typeof query.abortSignal === 'function') query = query.abortSignal(signal);
+  const { data, error } = await query.select().single();
   if (error) throw error;
   return data;
 }
 
 /** @returns {Promise<void>} */
-export async function deleteTitle(id) {
-  const { error } = await supabase.from('titles').delete().eq('id', id);
+export async function deleteTitle(id, signal) {
+  let query = supabase.from('titles').delete().eq('id', id);
+  if (signal && typeof query.abortSignal === 'function') query = query.abortSignal(signal);
+  const { error } = await query;
   if (error) throw error;
 }

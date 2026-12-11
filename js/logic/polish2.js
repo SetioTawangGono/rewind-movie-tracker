@@ -82,13 +82,21 @@ export function parseKoleksiState(raw) {
   try {
     const s = JSON.parse(raw);
     if (!s || typeof s !== 'object') return null;
+    // Validasi nilai basi/rusak: status/tipe di luar daftar dibuang,
+    // tahun/rating harus angka masuk akal, genre string wajar.
+    const status = ['', 'mau_ditonton', 'sedang_ditonton', 'selesai', 'dihentikan'].includes(s.status) ? s.status : '';
+    const type = ['', 'film', 'series'].includes(s.type) ? s.type : '';
+    const year = /^\d{4}$/.test(String(s.year ?? '')) ? String(s.year) : '';
+    const ratingNum = Number(s.ratingMin);
+    const ratingMin = Number.isInteger(ratingNum) && ratingNum >= 1 && ratingNum <= 10 ? String(ratingNum) : '';
+    const genre = typeof s.genre === 'string' && s.genre.length <= 80 ? s.genre : '';
     return {
-      q: String(s.q ?? ''),
-      status: String(s.status ?? ''),
-      type: String(s.type ?? ''),
-      genre: String(s.genre ?? ''),
-      year: String(s.year ?? ''),
-      ratingMin: String(s.ratingMin ?? ''),
+      q: typeof s.q === 'string' ? s.q.slice(0, 200) : '',
+      status,
+      type,
+      genre,
+      year,
+      ratingMin,
       scrollY: Math.max(0, Math.round(Number(s.scrollY) || 0)),
     };
   } catch {

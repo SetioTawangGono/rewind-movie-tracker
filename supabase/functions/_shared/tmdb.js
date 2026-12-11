@@ -20,7 +20,7 @@
  */
 
 import {
-  fetchWithTimeout,
+  fetchJsonWithTimeout,
   createTtlCache,
   createRateLimiter,
   scopedState,
@@ -190,7 +190,7 @@ export function mapExtras(raw, type) {
     cast,
     director: director || null,
     trailer_key: trailer?.key ?? null,
-    trailer_official: Boolean(trailer?.official),
+    trailer_official: Boolean(trailer?.official && trailer?.type === 'Trailer'),
     runtime_minutes: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
   };
 }
@@ -206,18 +206,14 @@ function badRequest() {
 async function fetchTmdbJson(url, fetchFn, token, timeoutMs) {
   let res;
   try {
-    res = await fetchWithTimeout(fetchFn, url, { headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
+    res = await fetchJsonWithTimeout(fetchFn, url, { headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
   } catch {
     return { status: 502, json: { error: 'upstream' } };
   }
-  if (!res) return { status: 502, json: { error: 'upstream' } };
+  if (!res || res.status === 0) return { status: 502, json: { error: 'upstream' } };
   if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
-  if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
-  try {
-    return { status: 200, data: await res.json() };
-  } catch {
-    return { status: 502, json: { error: 'upstream' } };
-  }
+  if (res.status >= 400 || res.jsonError) return { status: 502, json: { error: 'upstream' } };
+  return { status: 200, data: res.data };
 }
 
 /**

@@ -1,5 +1,5 @@
 import {
-  fetchWithTimeout,
+  fetchJsonWithTimeout,
   createTtlCache,
   createRateLimiter,
   scopedState,
@@ -108,19 +108,13 @@ export async function handleAvailabilityRequest(body, fetchFn, key, opts = {}) {
 
   let res;
   try {
-    res = await fetchWithTimeout(fetchFn, url, { headers }, opts.timeoutMs);
+    res = await fetchJsonWithTimeout(fetchFn, url, { headers }, opts.timeoutMs);
   } catch {
     return { status: 502, json: { error: 'upstream' } };
   }
 
-  if (!res) return { status: 502, json: { error: 'upstream' } };
+  if (!res || res.status === 0) return { status: 502, json: { error: 'upstream' } };
   if (res.status === 429) return remember({ status: 429, json: { error: 'rate_limited', retry_after_seconds: 60 } });
-  if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
-
-  try {
-    const data = await res.json();
-    return remember({ status: 200, json: { availability: { ...mapAvailability(data, cc), updated_at: new Date().toISOString() } } });
-  } catch {
-    return { status: 502, json: { error: 'upstream' } };
-  }
+  if (res.status >= 400 || res.jsonError) return { status: 502, json: { error: 'upstream' } };
+  return remember({ status: 200, json: { availability: { ...mapAvailability(res.data, cc), updated_at: new Date().toISOString() } } });
 }

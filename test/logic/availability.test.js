@@ -18,9 +18,9 @@ test('isAvailabilityStale true bila cache lebih dari 24 jam', () => {
   assert.equal(isAvailabilityStale(t, NOW, 'ID'), true);
 });
 
-test('isAvailabilityStale false bila cache 23 jam dan negara sama', () => {
+test('isAvailabilityStale false bila cache 23 jam ada platform dan negara sama', () => {
   const t = makeTitle({
-    availability: { country: 'ID', platforms: [] },
+    availability: { country: 'ID', platforms: [{ name: 'Netflix', kind: 'subscription', link: null }] },
     availability_updated_at: hoursAgo(23),
   });
   assert.equal(isAvailabilityStale(t, NOW, 'ID'), false);
@@ -42,4 +42,11 @@ test('isAvailabilityStale true bila waktu cache tidak diketahui', () => {
 test('isAvailabilityStale true bila tanggal cache rusak', () => {
   const t = makeTitle({ availability: { country: 'ID', platforms: [] }, availability_updated_at: 'bukan-tanggal' });
   assert.equal(isAvailabilityStale(t, NOW, 'ID'), true);
+});
+
+test('ketersediaan kosong hanya segar 30 menit', () => {
+  const minsAgo = (m) => new Date(NOW.getTime() - m * 60 * 1000).toISOString();
+  const empty = (m) => makeTitle({ availability: { country: 'ID', platforms: [] }, availability_updated_at: minsAgo(m) });
+  assert.equal(isAvailabilityStale(empty(20), NOW, 'ID'), false);
+  assert.equal(isAvailabilityStale(empty(40), NOW, 'ID'), true);
 });

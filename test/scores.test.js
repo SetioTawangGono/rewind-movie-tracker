@@ -5,8 +5,8 @@ import { ensureScores } from '../js/scores.js';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const daysAgo = (d) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000).toISOString();
-const CACHE = { imdb: { rating: 9.5 }, rottenTomatoes: null, metacritic: null, letterboxd: null };
-const NEW = { imdb: null, rottenTomatoes: { tomatometer: 96 }, metacritic: null, letterboxd: null };
+const CACHE = { imdb: { rating: 9.5 }, rottenTomatoes: { tomatometer: 96 }, metacritic: { metascore: 87 }, letterboxd: { rating: 4.5 } };
+const NEW = { imdb: null, rottenTomatoes: { tomatometer: 96 }, metacritic: null, letterboxd: null, _partial: true };
 const EMPTY = { imdb: null, rottenTomatoes: null, metacritic: null, letterboxd: null };
 
 function fakeInvoke(response = { data: { scores: NEW } }) {

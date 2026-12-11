@@ -10,3 +10,11 @@ export function applyStatusChange(t, next, today) {
   if (next === 'selesai' && !t.finished_on) patch.finished_on = today;
   return patch;
 }
+
+/** Tanggal lokal pengguna YYYY-MM-DD (WIB dini hari bukan kemarin UTC). */
+export function localDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}

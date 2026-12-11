@@ -9,11 +9,20 @@ import { pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const stripModule = (code) => code
-  .replace(/^import[\s\S]*?from '\.\/resilience\.js';\n/m, '')
-  .replace(/^import .*;\n/gm, '')
-  .replace(/^export (async function|function|const|let|class)/gm, '$1')
-  .replace(/^export \{[^}]*\};?\n/gm, '');
+const stripModule = (code, path = '?') => {
+  const stripped = code
+    .replace(/^import[\s\S]*?from '\.\/resilience\.js';\n/m, '')
+    .replace(/^import[\s\S]*?from '\.\.\/_shared\/(?:resilience|tmdb|scores|availability)\.js';\n/gm, '')
+    .replace(/^export (async function|function|const|let|class)/gm, '$1')
+    .replace(/^export \{[^}]*\};?\n/gm, '');
+  // Gagal keras, jangan buang import tak dikenal diam-diam: one-file
+  // hasil deploy bisa kehilangan dependensi tanpa ada yang sadar.
+  const leftover = stripped.match(/^import .*$/m) ?? stripped.match(/^export .*$/m);
+  if (leftover) {
+    throw new Error(`import/export tidak dikenal di ${path}: ${leftover[0]} — perbarui generator dulu`);
+  }
+  return stripped;
+};
 
 export const ONE_FILE_JOBS = [
   ['search-titles', 'supabase/functions/_shared/tmdb.js', 'TMDB_TOKEN'],
@@ -26,9 +35,9 @@ export function buildOneFile(name) {
   const job = ONE_FILE_JOBS.find(([n]) => n === name);
   if (!job) throw new Error(`fungsi tidak dikenal: ${name}`);
   const [, sharedPath, secret] = job;
-  const resilience = stripModule(read('supabase/functions/_shared/resilience.js'));
-  const shared = stripModule(read(sharedPath));
-  const wrapper = stripModule(read(`supabase/functions/${name}/index.ts`));
+  const resilience = stripModule(read('supabase/functions/_shared/resilience.js'), '_shared/resilience.js');
+  const shared = stripModule(read(sharedPath), sharedPath);
+  const wrapper = stripModule(read(`supabase/functions/${name}/index.ts`), `${name}/index.ts`);
   return [
     `// ${name}, versi satu file untuk deploy lewat Supabase Dashboard.`,
     `// Sumber asli di repo: supabase/functions/${name}/index.ts + _shared/resilience.js + ${sharedPath.replace('supabase/functions/', '')}`,

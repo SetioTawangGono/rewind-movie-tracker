@@ -15,6 +15,7 @@ import { ownedByTmdb, ownedKey, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
 import { showUndoToast } from '../ui/toast.js';
 import { safePosterUrl } from '../logic/poster.js';
+import { localDateString } from '../logic/status.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
@@ -286,7 +287,7 @@ export function initTambah(main, redirect) {
           duration: 7000,
           actions: [
             { label: 'Sedang ditonton', onClick: () => updateTitle(title.id, { status: 'sedang_ditonton' }).then(() => showMessage('Status diubah: Sedang ditonton', 'ok')).catch(() => showMessage('Gagal mengubah status', 'error')) },
-            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: new Date().toISOString().slice(0, 10) }).then(() => showMessage('Status diubah: Selesai', 'ok')).catch(() => showMessage('Gagal mengubah status', 'error')) },
+            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: localDateString() }).then(() => showMessage('Status diubah: Selesai', 'ok')).catch(() => showMessage('Gagal mengubah status', 'error')) },
           ],
         });
       }
