@@ -11,6 +11,8 @@ import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { playArchive, playChip, playError } from '../ui/sound.js';
 import { enhanceRail } from '../rail.js';
+import { ownedByTmdb, previewAction } from '../logic/preview.js';
+import { openTitlePreview } from '../ui/title-preview.js';
 
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
@@ -134,8 +136,8 @@ export function initTambah(main, redirect) {
   let manualType = 'film';
   let seq = 0;
   let timer;
-  /** tmdb_id yang sudah ada di koleksi, untuk stempel "Sudah di arsip". */
-  const owned = new Set();
+  /** tmdb_id -> id arsip yang sudah ada di koleksi. */
+  let owned = new Map();
 
   function showMessage(text, kind) {
     if (kind === 'error') playError();
@@ -144,6 +146,34 @@ export function initTambah(main, redirect) {
 
   function ownedButton() {
     return '<button class="btn btn--ghost tambah-owned" type="button" disabled>Sudah di arsip</button>';
+  }
+
+  // Klik poster/judul: sudah arsip -> detail arsip, belum -> pratinjau.
+  function previewAttrs(r) {
+    return `data-preview-tmdb="${r.tmdb_id}" data-preview-type="${r.type}"`;
+  }
+  function wirePreview(scope, found) {
+    scope.querySelectorAll('[data-preview-tmdb]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const r = found.find((x) => x.tmdb_id === Number(el.dataset.previewTmdb));
+        if (r) openTitlePreview(r, { onArchived: (t) => markOwned(r.tmdb_id, t?.id) });
+      });
+    });
+  }
+  function markOwned(tmdbId, archiveId) {
+    if (archiveId) owned.set(tmdbId, archiveId);
+    main.querySelectorAll(`[data-card-tmdb="${tmdbId}"]`).forEach((card) => {
+      card.querySelectorAll('button[data-i]').forEach((btn) => { btn.outerHTML = ownedButton(); });
+      if (archiveId) {
+        card.querySelectorAll('[data-preview-tmdb]').forEach((el) => {
+          const link = document.createElement('a');
+          link.className = el.className;
+          link.href = `detail.html?id=${archiveId}`;
+          link.innerHTML = el.innerHTML;
+          el.replaceWith(link);
+        });
+      }
+    });
   }
 
   function renderResults(found) {
@@ -156,11 +186,20 @@ export function initTambah(main, redirect) {
       mountEmptyPosters(results);
       return;
     }
-    results.innerHTML = found.map((r, i) => `
-      <article class="card card--raised tambah-result">
-        <img class="tambah-result__img" src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy">
+    results.innerHTML = found.map((r, i) => {
+      const action = previewAction(r, owned);
+      const img = `<img class="tambah-result__img" src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy">`;
+      const posterHtml = action.kind === 'archive'
+        ? `<a class="tambah-result__poster" href="detail.html?id=${escapeHtml(action.id)}" aria-label="Buka detail arsip ${escapeHtml(r.title)}">${img}</a>`
+        : `<button class="tambah-result__poster" type="button" ${previewAttrs(r)} aria-label="Pratinjau ${escapeHtml(r.title)}">${img}</button>`;
+      const titleHtml = action.kind === 'archive'
+        ? `<a class="tambah-result__title" href="detail.html?id=${escapeHtml(action.id)}">${escapeHtml(r.title)}</a>`
+        : `<button class="tambah-result__title" type="button" ${previewAttrs(r)}>${escapeHtml(r.title)}</button>`;
+      return `
+      <article class="card card--raised tambah-result" data-card-tmdb="${r.tmdb_id}">
+        ${posterHtml}
         <div class="tambah-result__body">
-          <div class="tambah-result__title">${escapeHtml(r.title)}</div>
+          <div>${titleHtml}</div>
           <div class="tambah-result__meta">
             ${r.year != null ? `<span>${escapeHtml(r.year)}</span>` : ''}
             <span class="chip">${r.type === 'series' ? 'Series' : 'Film'}</span>
@@ -169,11 +208,12 @@ export function initTambah(main, redirect) {
         ${owned.has(r.tmdb_id)
           ? ownedButton()
           : `<button class="btn btn--ghost" type="button" data-i="${i}">Tambah</button>`}
-      </article>
-    `).join('');
+      </article>`;
+    }).join('');
 
+    wirePreview(results, found);
     results.querySelectorAll('button[data-i]').forEach((btn) => {
-      btn.addEventListener('click', () => addFromSearch(found[Number(btn.dataset.i)], btn));
+      btn.addEventListener('click', (e) => { e.stopPropagation(); addFromSearch(found[Number(btn.dataset.i)], btn); });
     });
   }
 
@@ -186,21 +226,31 @@ export function initTambah(main, redirect) {
     const head = section.querySelector('.saran-head').outerHTML;
     section.innerHTML = `${head}
       <div class="saran-grid">
-        ${found.map((r, i) => `
-          <article class="saran-card">
-            <span class="clip">
-              <img src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy">
+        ${found.map((r, i) => {
+          const action = previewAction(r, owned);
+          const clip = `<span class="clip">
+              <img src="${escapeHtml(posterSrc(r))}" alt="" loading="lazy" draggable="false">
               <span class="clip__cap">${r.type === 'series' ? 'Series' : 'Film'}${r.year != null ? ` · ${escapeHtml(r.year)}` : ''}</span>
-            </span>
-            <div class="saran-card__title">${escapeHtml(r.title)}</div>
+            </span>`;
+          const posterHtml = action.kind === 'archive'
+            ? `<a class="saran-card__poster" href="detail.html?id=${escapeHtml(action.id)}" aria-label="Buka detail arsip ${escapeHtml(r.title)}">${clip}</a>`
+            : `<button class="saran-card__poster" type="button" ${previewAttrs(r)} aria-label="Pratinjau ${escapeHtml(r.title)}">${clip}</button>`;
+          const titleHtml = action.kind === 'archive'
+            ? `<a class="saran-card__title" href="detail.html?id=${escapeHtml(action.id)}">${escapeHtml(r.title)}</a>`
+            : `<button class="saran-card__title" type="button" ${previewAttrs(r)}>${escapeHtml(r.title)}</button>`;
+          return `
+          <article class="saran-card" data-card-tmdb="${r.tmdb_id}">
+            ${posterHtml}
+            <div>${titleHtml}</div>
             ${owned.has(r.tmdb_id)
               ? ownedButton()
               : `<button class="btn saran-card__add" type="button" data-i="${i}">+ Arsipkan</button>`}
-          </article>
-        `).join('')}
+          </article>`;
+        }).join('')}
       </div>`;
+    wirePreview(section, found);
     section.querySelectorAll('button[data-i]').forEach((btn) => {
-      btn.addEventListener('click', () => addFromSearch(found[Number(btn.dataset.i)], btn));
+      btn.addEventListener('click', (e) => { e.stopPropagation(); addFromSearch(found[Number(btn.dataset.i)], btn); });
     });
     enhanceRail(section.querySelector('.saran-grid'));
   }
@@ -213,21 +263,21 @@ export function initTambah(main, redirect) {
       btn.disabled = false;
       return;
     }
-    const { error } = await addTitle({ ...metadata, status: 'mau_ditonton' });
+    const { title, error } = await addTitle({ ...metadata, status: 'mau_ditonton' });
     if (error) {
       showMessage(errorMessage(error), error === 'duplicate' ? 'ok' : 'error');
       if (error === 'duplicate') {
-        owned.add(r.tmdb_id);
-        btn.outerHTML = ownedButton();
+        markOwned(r.tmdb_id, owned.get(r.tmdb_id));
+        if (btn.isConnected) btn.outerHTML = ownedButton();
       } else {
         btn.disabled = false;
       }
       return;
     }
-    owned.add(r.tmdb_id);
     playArchive();
     showMessage('Ditambahkan ke koleksi', 'ok');
-    btn.outerHTML = ownedButton();
+    markOwned(r.tmdb_id, title?.id);
+    if (btn.isConnected) btn.outerHTML = ownedButton();
   }
 
   async function loadSaran() {
@@ -240,9 +290,7 @@ export function initTambah(main, redirect) {
     } catch {
       titles = [];
     }
-    for (const t of titles) {
-      if (Number.isInteger(t.tmdb_id)) owned.add(t.tmdb_id);
-    }
+    owned = ownedByTmdb(titles);
 
     const source = pickRecommendationSource(titles);
     const [trending, recommendations] = await Promise.all([
