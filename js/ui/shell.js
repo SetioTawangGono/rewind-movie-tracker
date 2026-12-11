@@ -3,6 +3,7 @@ import { escapeHtml } from '../logic/escape.js';
 import { initSearchPalette } from './search-palette.js';
 import { attachGlobalSounds } from './sound.js';
 import { applyMotionPref } from './motion.js';
+import { watchSession } from '../session-watch.js';
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard.html'],
@@ -46,6 +47,7 @@ export function renderShell(active) {
   initTheme();
   applyMotionPref();
   attachGlobalSounds();
+  watchSession();
 
   const root = document.getElementById('app');
   root.className = 'app';

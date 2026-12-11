@@ -14,3 +14,21 @@ export function isAvailabilityStale(t, now, country) {
   if (Number.isNaN(updated)) return true;
   return now.getTime() - updated > DAY_MS;
 }
+
+/**
+ * Label tanggal ketersediaan yang jujur dari timestamp cache sebenarnya.
+ * @param {string|null|undefined} updatedAt
+ * @param {Date} [now]
+ * @returns {string|null}
+ */
+export function availabilityUpdatedLabel(updatedAt, now = new Date()) {
+  if (!updatedAt) return null;
+  const at = new Date(updatedAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((day(now) - day(at)) / DAY_MS);
+  if (diffDays <= 0) return 'Diperbarui hari ini';
+  if (diffDays === 1) return 'Diperbarui kemarin';
+  const label = at.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `Diperbarui ${label}`;
+}

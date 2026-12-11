@@ -49,8 +49,8 @@ function wrapText(ctx, text, maxWidth, maxLines) {
  * @param {import('../types.js').Scores|null} [scores]
  * @returns {Promise<HTMLCanvasElement>}
  */
-export async function drawShareCard(t, scores) {
-  const model = shareCardModel(t, scores);
+export async function drawShareCard(t, scores, { includeNotes = false } = {}) {
+  const model = shareCardModel(includeNotes ? t : { ...t, notes: '' }, scores);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -146,33 +146,118 @@ export async function drawShareCard(t, scores) {
   return canvas;
 }
 
-/**
- * Bagikan kartu: Web Share API bila bisa file, fallback unduh PNG.
- * @returns {Promise<'shared'|'downloaded'>}
- */
-export async function shareOrDownloadCard(t, scores) {
-  const canvas = await drawShareCard(t, scores);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('canvas kosong');
-  const safeName = String(t.title ?? 'rewind').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rewind';
-  const file = new File([blob], `rewind-${safeName}.png`, { type: 'image/png' });
+async function canvasBlob(canvas) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
 
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: `Rewind · ${t.title}` });
-      return 'shared';
-    } catch (err) {
-      if (err?.name === 'AbortError') return 'shared';
-      // Jatuh ke unduh di bawah.
-    }
-  }
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = file.name;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function cardFilename(t) {
+  const safeName = String(t.title ?? 'rewind').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rewind';
+  return `rewind-${safeName}.png`;
+}
+
+/**
+ * Bagikan kartu: Web Share API bila bisa file, fallback unduh PNG.
+ * Batal di lembar berbagi dilaporkan jujur sebagai 'cancelled'.
+ * @returns {Promise<'shared'|'downloaded'|'cancelled'>}
+ */
+export async function shareOrDownloadCard(t, scores, opts = {}) {
+  const canvas = opts.canvas ?? await drawShareCard(t, scores, opts);
+  const blob = await canvasBlob(canvas);
+  if (!blob) throw new Error('canvas kosong');
+  const file = new File([blob], cardFilename(t), { type: 'image/png' });
+
+  if (!opts.forceDownload && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: `Rewind · ${t.title}` });
+      return 'shared';
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelled';
+      // Jatuh ke unduh di bawah.
+    }
+  }
+  downloadBlob(blob, file.name);
   return 'downloaded';
+}
+
+/**
+ * Pratinjau kartu sebelum dibagikan/diunduh. Catatan pribadi TIDAK ikut
+ * kecuali pengguna menyalakan toggle-nya sendiri.
+ */
+export async function openSharePreview(t, scores, { onResult } = {}) {
+  const lastFocus = document.activeElement;
+  const prevOverflow = document.body.style.overflow;
+  let includeNotes = false;
+  let canvas = await drawShareCard(t, scores, { includeNotes });
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'preview-backdrop share-backdrop';
+  backdrop.innerHTML = `
+    <div class="share-preview" role="dialog" aria-modal="true" aria-label="Pratinjau kartu bagikan">
+      <button class="preview__close" type="button" aria-label="Tutup pratinjau kartu">✕</button>
+      <p class="eyebrow">Kartu arsip</p>
+      <h2>Pratinjau sebelum dibagikan</h2>
+      <img class="share-preview__img" alt="Pratinjau kartu bagikan">
+      <label class="sound-toggle share-preview__toggle">
+        <input type="checkbox" data-share-notes>
+        <span>Sertakan catatan pribadiku</span>
+      </label>
+      <p class="muted share-preview__note">Bawaan tanpa catatan. Yang kamu lihat di pratinjau ini persis yang dibagikan.</p>
+      <div class="share-preview__actions">
+        <button class="btn" type="button" data-share-go>Bagikan kartu</button>
+        <button class="btn btn--ghost" type="button" data-share-download>Unduh PNG</button>
+      </div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  document.body.style.overflow = 'hidden';
+  const img = backdrop.querySelector('.share-preview__img');
+  const paint = () => { img.src = canvas.toDataURL('image/png'); };
+  paint();
+
+  function close() {
+    document.removeEventListener('keydown', onKeydown, true);
+    backdrop.remove();
+    document.body.style.overflow = prevOverflow;
+    lastFocus?.focus?.();
+  }
+  function onKeydown(e) {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const focusables = [...backdrop.querySelectorAll('button, input')].filter((el) => !el.disabled);
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  document.addEventListener('keydown', onKeydown, true);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  backdrop.querySelector('.preview__close').addEventListener('click', close);
+  backdrop.querySelector('[data-share-notes]').addEventListener('change', async (e) => {
+    includeNotes = e.currentTarget.checked;
+    canvas = await drawShareCard(t, scores, { includeNotes });
+    paint();
+  });
+  async function act(forceDownload) {
+    try {
+      const result = await shareOrDownloadCard(t, scores, { includeNotes, canvas, forceDownload });
+      if (result !== 'cancelled') close();
+      onResult?.(result);
+    } catch {
+      onResult?.('error');
+    }
+  }
+  backdrop.querySelector('[data-share-go]').addEventListener('click', () => act(false));
+  backdrop.querySelector('[data-share-download]').addEventListener('click', () => act(true));
+  backdrop.querySelector('[data-share-go]').focus();
+  return { close };
 }

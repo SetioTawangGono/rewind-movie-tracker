@@ -10,62 +10,139 @@ export function stepValue(current, delta) {
 }
 
 /**
- * Penyimpan optimistic ber-debounce: UI berubah seketika oleh pemanggil,
- * simpan terbaru dikirim setelah jeda singkat. Gagal = rollback ke nilai
- * sebelum rangkaian perubahan ini dimulai.
+ * Penyimpan optimistic ber-debounce dan serial: UI berubah seketika oleh
+ * pemanggil, hanya nilai terbaru yang dikirim, dan simpan berikutnya tidak
+ * pernah jalan paralel dengan simpan sebelumnya.
+ *
+ * Rollback hanya terjadi bila tidak ada perubahan lebih baru sesudah nilai
+ * yang gagal. Contoh audit: episode 5, +1 dua kali sampai UI 7, simpan
+ * pertama gagal tetapi simpan 7 sukses, UI tetap 7 (bukan ditimpa ke 5).
  * @template T
  * @param {{save: (value: T) => Promise<any>, rollback: (value: T) => void,
- *   onError?: (err: any) => void, delay?: number}} opts
+ *   onError?: (err: any) => void, onSaved?: (value: T) => void, delay?: number}} opts
  */
-export function createOptimisticSaver({ save, rollback, onError, delay = 350 }) {
+export function createOptimisticSaver({ save, rollback, onError, onSaved, delay = 350 }) {
   let timer = null;
-  let pending = null;
-  let base = null;
+  let pending = null; // {value, seq}
+  let chainBase = null;
+  let hasChainBase = false;
   let saving = null;
+  let seqCounter = 0;
+  const waiters = new Map();
 
-  async function flush() {
-    timer = null;
-    if (pending == null) return;
-    const value = pending;
-    const rollbackTo = base;
-    pending = null;
-    base = null;
-    saving = (async () => {
-      try {
-        await save(value);
-      } catch (err) {
-        rollback(rollbackTo);
-        onError?.(err);
-      }
-    })();
-    await saving;
-    saving = null;
-    if (pending != null) scheduleFlush();
+  function settleWaiter(seq, ok) {
+    const resolve = waiters.get(seq);
+    if (resolve) {
+      waiters.delete(seq);
+      resolve(ok);
+    }
   }
 
   function scheduleFlush() {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(flush, delay);
+    timer = setTimeout(() => { flush().catch(() => {}); }, delay);
+  }
+
+  async function runLoop() {
+    while (pending) {
+      const current = pending;
+      pending = null;
+      if (timer) { clearTimeout(timer); timer = null; }
+      try {
+        await save(current.value);
+        settleWaiter(current.seq, true);
+        if (!pending) {
+          hasChainBase = false;
+          chainBase = null;
+          onSaved?.(current.value);
+        }
+      } catch (err) {
+        settleWaiter(current.seq, false);
+        if (pending && pending.seq > current.seq) {
+          // Ada nilai lebih baru menunggu: jangan rollback menimpa UI,
+          // lanjut simpan nilai terbaru itu secara serial.
+          continue;
+        }
+        const rollbackTo = chainBase;
+        hasChainBase = false;
+        chainBase = null;
+        rollback(rollbackTo);
+        onError?.(err);
+      }
+    }
+  }
+
+  function flush() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!saving) {
+      saving = runLoop().finally(() => { saving = null; });
+    }
+    return saving;
+  }
+
+  function schedule(value, prev) {
+    seqCounter += 1;
+    if (!pending && !saving) {
+      chainBase = prev;
+      hasChainBase = true;
+    } else if (!hasChainBase) {
+      chainBase = prev;
+      hasChainBase = true;
+    }
+    if (pending) settleWaiter(pending.seq, true); // tergantikan nilai lebih baru
+    pending = { value, seq: seqCounter };
+    scheduleFlush();
+    return seqCounter;
+  }
+
+  /** Simpan segera lewat antrean serial yang sama; resolve true bila sukses. */
+  function enqueue(value, prev) {
+    const seq = schedule(value, prev);
+    const done = new Promise((resolve) => waiters.set(seq, resolve));
+    flush();
+    return done;
   }
 
   return {
-    /** @param {T} value nilai terbaru @param {T} prev nilai sebelum perubahan ini */
-    schedule(value, prev) {
-      if (pending == null && !saving) base = prev;
-      else if (base == null) base = prev;
-      pending = value;
-      scheduleFlush();
+    schedule,
+    enqueue,
+    /**
+     * Urungkan ke `value`: batalkan yang belum terkirim, atau antrekan
+     * sesudah request yang sedang jalan (tidak pernah paralel).
+     * @param {T} value nilai tujuan undo
+     * @param {T} prev nilai UI sebelum undo, untuk rollback bila undo gagal
+     * @returns {Promise<boolean>}
+     */
+    async undoTo(value, prev) {
+      if (pending && !saving) {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        settleWaiter(pending.seq, true);
+        pending = null;
+        hasChainBase = false;
+        chainBase = null;
+        return true;
+      }
+      return enqueue(value, prev);
     },
-    /** Batalkan simpanan tertunda; kembalikan true bila ada yang dibatalkan. */
+    /** Batalkan simpanan tertunda; true bila ada yang dibatalkan. */
     cancelPending() {
       if (timer) clearTimeout(timer);
       timer = null;
       const had = pending != null;
+      if (pending) settleWaiter(pending.seq, true);
       pending = null;
-      base = null;
+      if (!saving) {
+        hasChainBase = false;
+        chainBase = null;
+      }
       return had;
     },
     flush,
+    async settle() {
+      await flush();
+    },
     get pending() { return pending != null || saving != null; },
+    get sequence() { return seqCounter; },
   };
 }

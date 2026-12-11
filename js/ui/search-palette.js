@@ -159,6 +159,8 @@ export function initSearchPalette(root) {
 
   function open() {
     if (!palette.hidden) return;
+    // Jangan membuka di atas pratinjau judul: dua modal berebut fokus/scroll.
+    if (document.querySelector('.preview-backdrop')) return;
     playPalette(true);
     lastFocus = document.activeElement;
     backdrop.hidden = false;
@@ -202,6 +204,20 @@ export function initSearchPalette(root) {
     }
   });
 
+  // Focus trap: Tab berputar di dalam palette, tidak lolos ke halaman belakang.
+  palette.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const focusables = [input, ...list.querySelectorAll('.palette__item')];
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
   backdrop.addEventListener('click', close);
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

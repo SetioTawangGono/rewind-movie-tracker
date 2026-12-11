@@ -20,6 +20,11 @@ const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
 let openState = null;
 
+// Cache pratinjau per judul per sesi: buka-tutup judul yang sama tidak
+// memukul TMDB/MDBList/ketersediaan berulang kali.
+const previewCache = new Map();
+const PREVIEW_CACHE_MS = 10 * 60_000;
+
 function castHtml(extras, type) {
   const cast = Array.isArray(extras?.cast) ? extras.cast : [];
   if (!extras?.director && !cast.length) return '';
@@ -42,10 +47,11 @@ function castHtml(extras, type) {
 
 function trailerHtml(extras, title) {
   if (!extras?.trailer_key) return '';
+  const label = extras.trailer_official ? 'Trailer resmi' : 'Trailer';
   return `<section class="detail-block preview__block">
-    <p class="eyebrow">Trailer resmi</p>
+    <p class="eyebrow">${label}</p>
     <div class="trailer" data-preview-trailer>
-      <button class="trailer__facade" type="button" aria-label="Putar trailer resmi ${escapeHtml(title)} di YouTube">
+      <button class="trailer__facade" type="button" aria-label="Putar ${label.toLowerCase()} ${escapeHtml(title)} di YouTube">
         <img src="https://i.ytimg.com/vi/${escapeHtml(extras.trailer_key)}/hqdefault.jpg" alt="" loading="lazy">
         <span class="trailer__play" aria-hidden="true">▶</span>
         <span class="trailer__label">Tonton trailer</span>
@@ -183,8 +189,13 @@ export function openTitlePreview(result, opts = {}) {
       } catch { archiveId = null; }
       showUndoToast(`"${result.title}" sudah ada di arsipmu.`);
       opts.onArchived?.(archiveId ? { id: archiveId } : null);
-      if (archiveId) renderActions();
-      else actionsEl.innerHTML = '<span class="preview__owned">Sudah di arsip</span>';
+      if (archiveId) {
+        renderActions();
+        actionsEl.querySelector('a.btn')?.focus();
+      } else {
+        actionsEl.innerHTML = '<span class="preview__owned">Sudah di arsip</span>';
+        backdrop.querySelector('.preview__close')?.focus();
+      }
       return;
     }
     archiveId = title.id;
@@ -192,6 +203,7 @@ export function openTitlePreview(result, opts = {}) {
     showUndoToast(`"${result.title}" masuk arsip.`);
     opts.onArchived?.(title);
     renderActions();
+    actionsEl.querySelector('a.btn')?.focus();
   }
 
   function close() {
@@ -283,7 +295,7 @@ export function openTitlePreview(result, opts = {}) {
     trailerWrap.innerHTML = trailerHtml(extras, shown.title);
     trailerWrap.querySelector('.trailer__facade')?.addEventListener('click', () => {
       trailerWrap.querySelector('[data-preview-trailer]').innerHTML =
-        `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="Trailer resmi ${escapeHtml(shown.title)}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+        `<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(extras.trailer_key)}?autoplay=1&rel=0" title="${extras.trailer_official ? 'Trailer resmi' : 'Trailer'} ${escapeHtml(shown.title)}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
     });
 
     if (scores) {
@@ -296,7 +308,7 @@ export function openTitlePreview(result, opts = {}) {
     if (availability !== undefined) {
       const el = backdrop.querySelector('[data-preview-availability]');
       el.hidden = false;
-      renderAvailability(el, availability, country ?? 'ID', null);
+      renderAvailability(el, availability, country ?? 'ID', availability?.updated_at ?? null);
     }
   }
 
@@ -307,6 +319,12 @@ export function openTitlePreview(result, opts = {}) {
       const country = opts.requireLogin
         ? 'ID'
         : await getProfile().then((p) => p.country || 'ID').catch(() => 'ID');
+      const cacheKey = `${result.type}:${result.tmdb_id}:${country}`;
+      const cachedPreview = previewCache.get(cacheKey);
+      if (cachedPreview && cachedPreview.expiresAt > Date.now()) {
+        applyData(cachedPreview.data);
+        return;
+      }
       const fake = {
         title: result.title, year: result.year ?? null, type: result.type,
         tmdb_id: result.tmdb_id, scores: null, availability: null,
@@ -316,9 +334,11 @@ export function openTitlePreview(result, opts = {}) {
         ensureScores(fake, invoke).catch(() => null),
         ensureAvailability(fake, country, invoke).catch(() => null),
       ]);
-      applyData({
+      const data = {
         metadata: details.metadata, extras: details.extras, scores, availability, country,
-      });
+      };
+      previewCache.set(cacheKey, { data, expiresAt: Date.now() + PREVIEW_CACHE_MS });
+      applyData(data);
     })().catch(() => {});
   }
 

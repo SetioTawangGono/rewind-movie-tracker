@@ -1840,3 +1840,63 @@ button.rail-card__title:hover { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) {
   .preview-backdrop, .preview { animation: none; }
 }
+
+/* Audit fix: pratinjau kartu bagikan + toast beraksi */
+.toast-float { flex-wrap: wrap; justify-content: center; border-radius: 24px; text-align: center; }
+.share-preview {
+  position: relative; width: min(440px, 100%); max-height: calc(100dvh - 2 * var(--s4));
+  overflow-y: auto; background: #0E0E10; border: 1px solid rgba(228,192,99,0.32);
+  border-radius: var(--radius-lg); padding: var(--s5);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.7);
+  animation: preview-in var(--dur) var(--ease-out);
+}
+.share-preview h2 { font-size: 28px; margin-bottom: var(--s4); padding-right: 44px; }
+.share-preview__img {
+  width: min(300px, 100%); aspect-ratio: 4 / 5; object-fit: cover; display: block;
+  margin: 0 auto var(--s4); border-radius: var(--radius);
+  border: 1px solid rgba(228,192,99,0.4); background: var(--surface);
+}
+.share-preview__toggle { display: flex; }
+.share-preview__note { font-size: 13px; line-height: 1.55; }
+.share-preview__actions { display: flex; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s4); }
+.share-preview__actions .btn { flex: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .share-preview { animation: none; }
+}
+
+/* Rel horizontal: scrollbar tipis emas redup tetap terlihat sebagai
+   petunjuk bisa digeser, menggantikan scrollbar yang dulu disembunyikan. */
+.rail, .saran-grid, .cast-rail, .top10, .chip-rail, .table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(228, 192, 99, 0.45) rgba(255, 255, 255, 0.06);
+}
+.rail::-webkit-scrollbar, .saran-grid::-webkit-scrollbar,
+.cast-rail::-webkit-scrollbar, .top10::-webkit-scrollbar,
+.chip-rail::-webkit-scrollbar, .table-wrap::-webkit-scrollbar {
+  display: block; height: 6px;
+}
+.rail::-webkit-scrollbar-track, .saran-grid::-webkit-scrollbar-track,
+.cast-rail::-webkit-scrollbar-track, .top10::-webkit-scrollbar-track,
+.chip-rail::-webkit-scrollbar-track, .table-wrap::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06); border-radius: 999px;
+}
+.rail::-webkit-scrollbar-thumb, .saran-grid::-webkit-scrollbar-thumb,
+.cast-rail::-webkit-scrollbar-thumb, .top10::-webkit-scrollbar-thumb,
+.chip-rail::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb {
+  background: rgba(228, 192, 99, 0.45); border: 0; border-radius: 999px;
+}
+.rail::-webkit-scrollbar-thumb:hover, .saran-grid::-webkit-scrollbar-thumb:hover,
+.cast-rail::-webkit-scrollbar-thumb:hover, .top10::-webkit-scrollbar-thumb:hover,
+.chip-rail::-webkit-scrollbar-thumb:hover, .table-wrap::-webkit-scrollbar-thumb:hover {
+  background: rgba(228, 192, 99, 0.85);
+}
+/* Modal, palette, textarea: thumb abu hangat di atas track gelap. */
+.preview__scroll, .share-preview, .palette__list, .textarea, .drawer {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 162, 158, 0.5) rgba(10, 10, 12, 0.4);
+}
+.preview__scroll::-webkit-scrollbar, .share-preview::-webkit-scrollbar,
+.palette__list::-webkit-scrollbar, .textarea::-webkit-scrollbar { width: 8px; }
+
+/* Dashboard pengguna lama: sapaan ringkas, lanjut nonton langsung naik. */
+.headline--compact { font-size: clamp(28px, 4vw, 40px); }

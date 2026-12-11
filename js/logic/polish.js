@@ -66,20 +66,27 @@ export function createDebouncedAutosave({ save, delay = 800, setTimer = setTimeo
   let hasPending = false;
   let saving = null;
 
-  async function flush() {
+  async function runLoop() {
+    while (hasPending) {
+      const value = pending;
+      pending = undefined;
+      hasPending = false;
+      // Serial: save berikutnya menunggu save ini selesai, jadi respons
+      // tidak pernah selesai tidak berurutan dan menimpa ketikan baru.
+      await save(value);
+    }
+  }
+
+  function flush() {
     if (timer != null) clearTimer(timer);
     timer = null;
-    if (!hasPending) return saving;
-    const value = pending;
-    pending = undefined;
-    hasPending = false;
-    saving = (async () => save(value))();
-    try {
-      await saving;
-    } finally {
-      saving = null;
-      if (hasPending) scheduleFlush();
+    if (!saving) {
+      saving = runLoop().finally(() => {
+        saving = null;
+        if (hasPending) scheduleFlush();
+      });
     }
+    return saving;
   }
 
   function scheduleFlush() {
@@ -102,6 +109,7 @@ export function createDebouncedAutosave({ save, delay = 800, setTimer = setTimeo
       hasPending = false;
     },
     get pending() { return hasPending || saving != null; },
+    get hasPending() { return hasPending; },
   };
 }
 

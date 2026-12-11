@@ -37,25 +37,25 @@ test('mapAvailability dedup nama+kind, simpan yang pertama', () => {
   const dup = {
     streamingOptions: {
       ID: [
-        { service: { name: 'Netflix' }, type: 'subscription', link: 'a' },
-        { service: { name: 'Netflix' }, type: 'subscription', link: 'b' },
+        { service: { name: 'Netflix' }, type: 'subscription', link: 'https://a.example' },
+        { service: { name: 'Netflix' }, type: 'subscription', link: 'https://b.example' },
       ],
     },
   };
   assert.deepEqual(mapAvailability(dup, 'ID').platforms, [
-    { name: 'Netflix', kind: 'subscription', link: 'a' },
+    { name: 'Netflix', kind: 'subscription', link: 'https://a.example' },
   ]);
 });
 
 test('mapAvailability menerima kode negara huruf kecil', () => {
-  const raw = { streamingOptions: { ID: [{ service: { name: 'Netflix' }, type: 'subscription', link: 'a' }] } };
+  const raw = { streamingOptions: { ID: [{ service: { name: 'Netflix' }, type: 'subscription', link: 'https://a.example' }] } };
   const a = mapAvailability(raw, 'id');
   assert.equal(a.country, 'ID');
   assert.equal(a.platforms.length, 1);
 });
 
 test('mapAvailability membaca kunci negara huruf kecil dari API', () => {
-  const raw = { streamingOptions: { id: [{ service: { name: 'Netflix' }, type: 'subscription', link: 'a' }] } };
+  const raw = { streamingOptions: { id: [{ service: { name: 'Netflix' }, type: 'subscription', link: 'https://a.example' }] } };
   assert.equal(mapAvailability(raw, 'ID').platforms.length, 1);
 });
 
@@ -68,13 +68,13 @@ test('mapAvailability membuang kind tidak valid', () => {
   const raw = {
     streamingOptions: {
       ID: [
-        { service: { name: 'X' }, type: 'addon', link: 'a' },
-        { service: { name: 'Y' }, type: 'subscription', link: 'b' },
+        { service: { name: 'X' }, type: 'addon', link: 'https://a.example' },
+        { service: { name: 'Y' }, type: 'subscription', link: 'https://b.example' },
       ],
     },
   };
   assert.deepEqual(mapAvailability(raw, 'ID').platforms, [
-    { name: 'Y', kind: 'subscription', link: 'b' },
+    { name: 'Y', kind: 'subscription', link: 'https://b.example' },
   ]);
 });
 
@@ -82,8 +82,8 @@ test('mapAvailability membuang opsi tanpa nama service', () => {
   const raw = {
     streamingOptions: {
       ID: [
-        { service: {}, type: 'subscription', link: 'a' },
-        { type: 'subscription', link: 'b' },
+        { service: {}, type: 'subscription', link: 'https://a.example' },
+        { type: 'subscription', link: 'https://b.example' },
         { service: { name: 'Z' }, type: 'free' },
       ],
     },
@@ -102,7 +102,8 @@ test('handleAvailabilityRequest sukses memakai path movie dan header benar', asy
   const res = await handleAvailabilityRequest(BODY, fetchFn, 'SECRET-KEY');
 
   assert.equal(res.status, 200);
-  assert.deepEqual(res.json, { availability: mapAvailability(fixture, 'ID') });
+  assert.deepEqual(res.json.availability.platforms, mapAvailability(fixture, 'ID').platforms);
+  assert.ok(res.json.availability.updated_at);
   assert.equal(
     called.url,
     'https://streaming-availability.p.rapidapi.com/shows/movie/27205?country=ID',
@@ -134,7 +135,7 @@ test('handleAvailabilityRequest 429 jadi rate_limited', async () => {
     'SECRET-KEY',
   );
   assert.equal(res.status, 429);
-  assert.deepEqual(res.json, { error: 'rate_limited' });
+  assert.deepEqual(res.json, { error: 'rate_limited', retry_after_seconds: 60 });
   assert.ok(!JSON.stringify(res).includes('SECRET-KEY'));
 });
 
