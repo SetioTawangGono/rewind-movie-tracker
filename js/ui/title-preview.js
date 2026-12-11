@@ -14,6 +14,7 @@ import { renderScores, renderAvailability, heroScoresHtml, countryName } from '.
 import { enhanceRail } from '../rail.js';
 import { showUndoToast } from './toast.js';
 import { playArchive, playChip, playError } from './sound.js';
+import { localDateString } from '../logic/status.js';
 
 const TYPE_LABEL = { film: 'Film', series: 'Series' };
 const invoke = (name, body) => supabase.functions.invoke(name, { body });
@@ -97,7 +98,7 @@ export function openTitlePreview(result, opts = {}) {
           <div class="preview__hero-inner">
             <span class="preview__poster"><img src="${escapeHtml(posterSrc(result))}" alt="Poster ${escapeHtml(result.title)}"></span>
             <div class="preview__hero-body">
-              <p class="eyebrow">Pratinjau · Belum di arsipmu</p>
+              <p class="eyebrow" data-preview-eyebrow>Pratinjau · Belum di arsipmu</p>
               <h2>${escapeHtml(result.title)}</h2>
               <p class="detail-hero__meta" data-preview-meta>${escapeHtml([result.year, TYPE_LABEL[result.type]].filter(Boolean).join(' · '))}</p>
               <div class="hero-scores preview__scores" data-preview-hero-scores hidden></div>
@@ -129,6 +130,8 @@ export function openTitlePreview(result, opts = {}) {
   const actionsEl = backdrop.querySelector('[data-preview-actions]');
 
   function renderActions() {
+    const eyebrow = backdrop.querySelector('[data-preview-eyebrow]');
+    if (eyebrow) eyebrow.textContent = archiveId ? 'Pratinjau · Sudah di arsipmu' : 'Pratinjau · Belum di arsipmu';
     if (archiveId) {
       actionsEl.innerHTML = `
         <span class="preview__owned">Sudah di arsip</span>
@@ -180,7 +183,7 @@ export function openTitlePreview(result, opts = {}) {
       return;
     }
     const payload = { ...metadata, status: selectedStatus };
-    if (selectedStatus === 'selesai') payload.finished_on = new Date().toISOString().slice(0, 10);
+    if (selectedStatus === 'selesai') payload.finished_on = localDateString();
     let title; let error;
     try {
       ({ title, error } = await addTitle(payload));

@@ -1,4 +1,4 @@
-import { isScoresStale, hasAnyScore } from './logic/scores.js';
+import { isScoresStale, hasAnyScore, isPartialScores } from './logic/scores.js';
 
 /**
  * Kembalikan cache skor bila masih segar (7 hari); bila usang panggil fungsi
@@ -41,7 +41,13 @@ export async function ensureScores(t, invoke, now = new Date(), save) {
       return t.scores ?? null;
     }
     scores = data.scores;
-    if (data.warning === 'rate_limited') negative.set(key, now.getTime() + 60_000);
+    if (data.warning === 'rate_limited') {
+      negative.set(key, now.getTime() + 60_000);
+      // Tandai parsial supaya DB tidak menganggapnya segar 7 hari.
+      scores = { ...scores, _partial: true };
+    } else if (isPartialScores(scores, t.type)) {
+      scores = { ...scores, _partial: true };
+    }
   } catch {
     return t.scores ?? null;
   }

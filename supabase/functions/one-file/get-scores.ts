@@ -54,6 +54,66 @@ async function fetchWithTimeout(fetchFn, url, init = {}, timeoutMs = UPSTREAM_TI
   }
 }
 
+/**
+ * Fetch + baca body JSON dalam SATU deadline: body yang menggantung
+ * ikut timeout, bukan lolos sesudah header datang. Request konkuren
+ * identik (URL+header sama, cache-miss bersamaan) di-coalesce jadi
+ * satu panggilan upstream; hasil di-clone per pemanggil.
+ * @returns {Promise<{status: number, data: any, jsonError: boolean}>}
+ */
+const inflightByFetch = new WeakMap();
+function fetchJsonWithTimeout(fetchFn, url, init = {}, timeoutMs = UPSTREAM_TIMEOUT_MS) {
+  const key = `${url}\u0000${JSON.stringify(init?.headers ?? {})}`;
+  let inflight = (typeof fetchFn === 'function' || typeof fetchFn === 'object') && fetchFn != null
+    ? inflightByFetch.get(fetchFn)
+    : null;
+  if (!inflight) {
+    inflight = new Map();
+    if ((typeof fetchFn === 'function' || typeof fetchFn === 'object') && fetchFn != null) {
+      inflightByFetch.set(fetchFn, inflight);
+    }
+  }
+  const existing = inflight.get(key);
+  if (existing) return existing.then((r) => clone(r));
+  const run = (async () => {
+    const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : UPSTREAM_TIMEOUT_MS;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller?.abort();
+        const err = new Error('upstream_timeout');
+        err.name = 'AbortError';
+        err.code = 'upstream_timeout';
+        reject(err);
+      }, limit);
+    });
+    try {
+      return await Promise.race([
+        (async () => {
+          const res = await fetchFn(url, { ...init, signal: controller?.signal });
+          if (!res) return { status: 0, data: null, jsonError: true };
+          if (res.status >= 400) return { status: res.status, data: null, jsonError: false };
+          try {
+            return { status: res.status, data: await res.json(), jsonError: false };
+          } catch {
+            return { status: res.status, data: null, jsonError: true };
+          }
+        })(),
+        timeout,
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  })();
+  inflight.set(key, run);
+  run.then(
+    () => { if (inflight.get(key) === run) inflight.delete(key); },
+    () => { if (inflight.get(key) === run) inflight.delete(key); },
+  );
+  return run.then((r) => clone(r));
+}
+
 /** Cache TTL kecil dengan eviksi entri tertua; nilai di-clone dua arah. */
 function createTtlCache({ maxEntries = 200, now = () => Date.now() } = {}) {
   const entries = new Map();
@@ -286,21 +346,16 @@ function url(value) {
 async function fetchZapi(fetchFn, apiKey, path, ctx = {}) {
   let res;
   try {
-    res = await fetchWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
+    res = await fetchJsonWithTimeout(fetchFn, `${ZAPI_BASE}${path}`, { headers: { 'x-api-key': apiKey } }, ctx.timeoutMs);
   } catch {
     ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  if (!res || res.status === 0) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
-  try {
-    const json = await res.json();
-    return json?.data ?? json ?? null;
-  } catch {
-    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
-    return null;
-  }
+  if (res.status >= 400 || res.jsonError) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  const json = res.data;
+  return json?.data ?? json ?? null;
 }
 
 async function fetchImdb(fetchFn, apiKey, title, year, type, ctx = {}) {
@@ -434,7 +489,7 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}
   const kind = type === 'film' ? 'movie' : 'show';
   let res;
   try {
-    res = await fetchWithTimeout(
+    res = await fetchJsonWithTimeout(
       fetchFn,
       `${MDBLIST_BASE}/tmdb/${kind}/${tmdbId}?apikey=${encodeURIComponent(apiKey)}`,
       {},
@@ -444,16 +499,10 @@ async function fetchMdblist(fetchFn, apiKey, tmdbId, title, year, type, ctx = {}
     ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
     return null;
   }
-  if (!res) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  if (!res || res.status === 0) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
   if (res.status === 429) { ctx.rateLimited = true; return null; }
-  if (res.status >= 400) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1;
-    return null;
-  }
+  if (res.status >= 400 || res.jsonError) { ctx.upstreamErrors = (ctx.upstreamErrors ?? 0) + 1; return null; }
+  const data = res.data;
   if (!data || typeof data !== 'object') return null;
 
   const resultTitle = text(data.title) ?? text(data.name);

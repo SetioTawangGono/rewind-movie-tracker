@@ -34,6 +34,11 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
   let pending = null; // {value, seq}
   let chainBase = null;
   let hasChainBase = false;
+  // Nilai terakhir yang TERKONFIRMASI server. Rollback selalu ke sini,
+  // bukan awal rangkaian: simpan 6 sukses lalu 7 gagal -> UI 6 (DB 6),
+  // bukan 5. Undo 7 sukses lalu undo 6 gagal -> UI 7.
+  let confirmed;
+  let hasConfirmed = false;
   let saving = null;
   let seqCounter = 0;
   const waiters = new Map();
@@ -58,6 +63,8 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
       if (timer) { clearTimeout(timer); timer = null; }
       try {
         await save(current.value);
+        confirmed = current.value;
+        hasConfirmed = true;
         settleWaiter(current.seq, true);
         if (!pending) {
           hasChainBase = false;
@@ -71,7 +78,7 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
           // lanjut simpan nilai terbaru itu secara serial.
           continue;
         }
-        const rollbackTo = chainBase;
+        const rollbackTo = hasConfirmed ? confirmed : chainBase;
         hasChainBase = false;
         chainBase = null;
         rollback(rollbackTo);
@@ -90,6 +97,7 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
 
   function schedule(value, prev) {
     seqCounter += 1;
+    if (!hasConfirmed && !saving && !pending) { confirmed = prev; hasConfirmed = true; }
     if (!pending && !saving) {
       chainBase = prev;
       hasChainBase = true;
@@ -139,19 +147,32 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
       }
       return enqueue(value, prev);
     },
-    /** Batalkan simpanan tertunda; true bila ada yang dibatalkan. */
+    /**
+     * Batalkan simpanan tertunda. Mengembalikan snapshot {value, prev}
+     * untuk dipulihkan (mis. hapus gagal), atau null bila tidak ada.
+     * Kompatibel lama: snapshot truthy seperti true sebelumnya.
+     */
     cancelPending() {
       if (timer) clearTimeout(timer);
       timer = null;
-      const had = pending != null;
+      const snapshot = pending
+        ? { value: pending.value, prev: hasConfirmed ? confirmed : chainBase }
+        : null;
       if (pending) settleWaiter(pending.seq, true);
       pending = null;
       if (!saving) {
         hasChainBase = false;
         chainBase = null;
       }
-      return had;
+      return snapshot;
     },
+    /** Pulihkan snapshot cancelPending (hapus gagal): jadwalkan ulang. */
+    restorePending(snapshot) {
+      if (!snapshot) return false;
+      schedule(snapshot.value, snapshot.prev);
+      return true;
+    },
+    get confirmed() { return hasConfirmed ? confirmed : undefined; },
     flush,
     async settle() {
       await flush();

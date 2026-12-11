@@ -1,5 +1,19 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 7 * DAY_MS;
+const PARTIAL_FRESH_MS = 2 * 60 * 1000;
+
+/**
+ * Skor parsial: ditandai `_partial` saat disimpan (warning rate_limited),
+ * atau terdeteksi dari bentuknya untuk data lama di DB: sumber yang
+ * seharusnya ada masih kosong (Letterboxd hanya film).
+ */
+export function isPartialScores(scores, type) {
+  if (!hasAnyScore(scores)) return false;
+  if (scores._partial) return true;
+  if (!scores.imdb || !scores.rottenTomatoes || !scores.metacritic) return true;
+  if (type === 'film' && !scores.letterboxd) return true;
+  return false;
+}
 
 /**
  * Cache skor dianggap usang bila kosong atau lebih tua dari 7 hari.
@@ -13,7 +27,9 @@ export function isScoresStale(t, now) {
   if (!t.scores_updated_at) return true;
   const updated = new Date(t.scores_updated_at).getTime();
   if (Number.isNaN(updated)) return true;
-  return now.getTime() - updated > FRESH_MS;
+  // Parsial hanya segar 2 menit (samakan TTL backend), lengkap 7 hari.
+  const fresh = isPartialScores(t.scores, t.type) ? PARTIAL_FRESH_MS : FRESH_MS;
+  return now.getTime() - updated > fresh;
 }
 
 /**

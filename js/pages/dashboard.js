@@ -23,6 +23,7 @@ import { ownedByTmdb, ownedKey, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
 import { sortByLastActivity } from '../logic/activity.js';
 import { createQueueById } from '../logic/mutation.js';
+import { localDateString } from '../logic/status.js';
 
 const STATUS_LABEL = {
   mau_ditonton: 'Mau ditonton',
@@ -109,10 +110,10 @@ function continueHtml(ts) {
   return `<div class="rail" role="list" aria-label="Sedang ditonton">${ts.map((t, i) => railCard(t, i)).join('')}</div>`;
 }
 
-function stat(label, value, decimals = 0) {
+function stat(label, value, decimals = 0, key = '') {
   const numeric = typeof value === 'number' && Number.isFinite(value);
   const shown = numeric ? formatNumberID(0, decimals) : value;
-  const attrs = numeric ? ` data-count="${value}" data-decimals="${decimals}"` : '';
+  const attrs = `${numeric ? ` data-count="${value}" data-decimals="${decimals}"` : ''}${key ? ` data-stat="${key}"` : ''}`;
   return `<div class="stat"><div class="stat__value"${attrs}>${shown}</div><div class="stat__label">${label}</div></div>`;
 }
 
@@ -269,10 +270,10 @@ export async function initDashboard(main, redirect) {
       ${summary}
       ${continueSection}
       ${titles.length ? `<div class="stats">
-        ${stat('Total judul', titles.length)}
-        ${stat('Tamat', byStatus.selesai)}
-        ${stat('Sedang jalan', byStatus.sedang_ditonton)}
-        ${stat('Rata-rata rating /10', avg, 1)}
+        ${stat('Total judul', titles.length, 0, 'total')}
+        ${stat('Tamat', byStatus.selesai, 0, 'selesai')}
+        ${stat('Sedang jalan', byStatus.sedang_ditonton, 0, 'sedang')}
+        ${stat('Rata-rata rating /10', avg, 1, 'avg')}
       </div>` : ''}
       ${body}
     </div>
@@ -285,6 +286,23 @@ export async function initDashboard(main, redirect) {
   main.querySelectorAll('.rail').forEach((el) => enhanceRail(el));
 
   const byId = new Map(titles.map((t) => [t.id, t]));
+  // Statistik ikut mutasi lokal (tamat/undo/arsip), bukan angka muat awal.
+  function refreshStats() {
+    const sum = summarize(titles);
+    const values = {
+      total: titles.length,
+      selesai: sum.byStatus.selesai,
+      sedang: sum.byStatus.sedang_ditonton,
+      avg: sum.averageRating,
+    };
+    for (const [key, value] of Object.entries(values)) {
+      const el = main.querySelector(`[data-stat="${key}"]`);
+      if (!el) continue;
+      if (value == null) { el.textContent = '-'; el.removeAttribute('data-count'); continue; }
+      el.dataset.count = String(value);
+      el.textContent = formatNumberID(value, Number(el.dataset.decimals ?? 0));
+    }
+  }
   const invoke = (name, body) => supabase.functions.invoke(name, { body });
 
   // Backdrop hero dari TMDB details; gagal = ambient poster tetap tampil.
@@ -302,7 +320,7 @@ export async function initDashboard(main, redirect) {
   // +1 episode optimistic bersama: tombol kartu, tombol hero, geser kanan.
   const savers = new Map();
   const queues = createQueueById();
-  const mutateTitle = (t, patch) => queues.for(t.id).enqueue(() => updateTitle(t.id, patch));
+  const mutateTitle = (t, patch) => queues.for(t.id).enqueue((ctx) => updateTitle(t.id, patch, ctx?.signal));
   function saverFor(t) {
     if (!savers.has(t.id)) {
       savers.set(t.id, createOptimisticSaver({
@@ -352,16 +370,18 @@ export async function initDashboard(main, redirect) {
     const prevStatus = t.status;
     const prevFinished = t.finished_on ?? null;
     t.status = 'selesai';
+    refreshStats();
     const stampEl = card?.querySelector('.stamp');
     if (stampEl) { stampEl.textContent = 'TAMAT'; stampEl.className = 'stamp stamp--done'; }
     celebrateDone(stampEl);
     playDone();
     const patch = { status: 'selesai' };
-    if (!prevFinished) patch.finished_on = new Date().toISOString().slice(0, 10);
+    if (!prevFinished) patch.finished_on = localDateString();
     let undone = false;
     mutateTitle(t, patch).catch((err) => {
       if (undone) return;
       t.status = prevStatus;
+      refreshStats();
       if (stampEl) {
         const [label, cls] = STATUS_STAMP[prevStatus] ?? [prevStatus, ''];
         stampEl.textContent = label;
@@ -374,6 +394,7 @@ export async function initDashboard(main, redirect) {
       onUndo: () => {
         undone = true;
         t.status = prevStatus;
+        refreshStats();
         if (stampEl) {
           const [label, cls] = STATUS_STAMP[prevStatus] ?? [prevStatus, ''];
           stampEl.textContent = label;
@@ -473,7 +494,7 @@ export async function initDashboard(main, redirect) {
           duration: 7000,
           actions: title?.id ? [
             { label: 'Sedang ditonton', onClick: () => updateTitle(title.id, { status: 'sedang_ditonton' }).then(() => showUndoToast('Status diubah: Sedang ditonton.')).catch(() => showUndoToast('Gagal mengubah status.')) },
-            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: new Date().toISOString().slice(0, 10) }).then(() => showUndoToast('Status diubah: Selesai.')).catch(() => showUndoToast('Gagal mengubah status.')) },
+            { label: 'Selesai', onClick: () => updateTitle(title.id, { status: 'selesai', finished_on: localDateString() }).then(() => showUndoToast('Status diubah: Selesai.')).catch(() => showUndoToast('Gagal mengubah status.')) },
           ] : [],
         });
       });

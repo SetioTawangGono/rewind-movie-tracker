@@ -16,7 +16,9 @@ export function parseAuthHash(hash) {
     };
   }
   if (params.get('type') === 'recovery') return { kind: 'recovery' };
-  if (params.get('type') === 'signup' || params.get('type') === 'email') return { kind: 'confirmed' };
+  if (params.get('type') === 'signup' || params.get('type') === 'email') {
+    return { kind: 'confirmed', message: 'Email terkonfirmasi. Masuk dengan email dan kata sandimu.' };
+  }
   return { kind: 'none' };
 }
 
@@ -33,6 +35,12 @@ export function resetRequestOutcome(result) {
   }
   if (result.code === 'over_request_rate_limit' || result.code === 'over_email_send_rate_limit') {
     return { ok: false, message: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.' };
+  }
+  if (result.code === 'validation_failed' || result.code === 'email_address_invalid') {
+    return { ok: false, message: 'Format email tidak valid. Periksa lagi alamat emailmu.' };
+  }
+  if (result.code === 'captcha_failed') {
+    return { ok: false, message: 'Verifikasi keamanan gagal. Muat ulang halaman, lalu coba lagi.' };
   }
   return {
     ok: false,

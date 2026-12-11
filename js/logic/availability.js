@@ -12,7 +12,9 @@ export function isAvailabilityStale(t, now, country) {
   if (!t.availability_updated_at) return true;
   const updated = new Date(t.availability_updated_at).getTime();
   if (Number.isNaN(updated)) return true;
-  return now.getTime() - updated > DAY_MS;
+  // Kosong hanya segar 30 menit (samakan backend), ada platform 24 jam.
+  const empty = !Array.isArray(t.availability.platforms) || t.availability.platforms.length === 0;
+  return now.getTime() - updated > (empty ? 30 * 60 * 1000 : DAY_MS);
 }
 
 /**

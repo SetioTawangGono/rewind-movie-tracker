@@ -95,7 +95,9 @@ export function enhanceRail(el, { arrows = true } = {}) {
   let suppressClick = false;
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    if (e.target.closest('button, input, textarea, select, [data-no-drag]')) return;
+    // Poster adalah button/link: drag harus bisa mulai dari permukaannya;
+    // klik sesudah drag ditelan handler click di bawah.
+    if (e.target.closest('input, textarea, select, [data-no-drag]')) return;
     drag = { startX: e.clientX, startScroll: el.scrollLeft, moved: false };
   });
   window.addEventListener('pointermove', (e) => {

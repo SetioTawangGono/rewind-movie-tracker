@@ -54,6 +54,66 @@ async function fetchWithTimeout(fetchFn, url, init = {}, timeoutMs = UPSTREAM_TI
   }
 }
 
+/**
+ * Fetch + baca body JSON dalam SATU deadline: body yang menggantung
+ * ikut timeout, bukan lolos sesudah header datang. Request konkuren
+ * identik (URL+header sama, cache-miss bersamaan) di-coalesce jadi
+ * satu panggilan upstream; hasil di-clone per pemanggil.
+ * @returns {Promise<{status: number, data: any, jsonError: boolean}>}
+ */
+const inflightByFetch = new WeakMap();
+function fetchJsonWithTimeout(fetchFn, url, init = {}, timeoutMs = UPSTREAM_TIMEOUT_MS) {
+  const key = `${url}\u0000${JSON.stringify(init?.headers ?? {})}`;
+  let inflight = (typeof fetchFn === 'function' || typeof fetchFn === 'object') && fetchFn != null
+    ? inflightByFetch.get(fetchFn)
+    : null;
+  if (!inflight) {
+    inflight = new Map();
+    if ((typeof fetchFn === 'function' || typeof fetchFn === 'object') && fetchFn != null) {
+      inflightByFetch.set(fetchFn, inflight);
+    }
+  }
+  const existing = inflight.get(key);
+  if (existing) return existing.then((r) => clone(r));
+  const run = (async () => {
+    const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : UPSTREAM_TIMEOUT_MS;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller?.abort();
+        const err = new Error('upstream_timeout');
+        err.name = 'AbortError';
+        err.code = 'upstream_timeout';
+        reject(err);
+      }, limit);
+    });
+    try {
+      return await Promise.race([
+        (async () => {
+          const res = await fetchFn(url, { ...init, signal: controller?.signal });
+          if (!res) return { status: 0, data: null, jsonError: true };
+          if (res.status >= 400) return { status: res.status, data: null, jsonError: false };
+          try {
+            return { status: res.status, data: await res.json(), jsonError: false };
+          } catch {
+            return { status: res.status, data: null, jsonError: true };
+          }
+        })(),
+        timeout,
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  })();
+  inflight.set(key, run);
+  run.then(
+    () => { if (inflight.get(key) === run) inflight.delete(key); },
+    () => { if (inflight.get(key) === run) inflight.delete(key); },
+  );
+  return run.then((r) => clone(r));
+}
+
 /** Cache TTL kecil dengan eviksi entri tertua; nilai di-clone dua arah. */
 function createTtlCache({ maxEntries = 200, now = () => Date.now() } = {}) {
   const entries = new Map();
@@ -363,7 +423,7 @@ function mapExtras(raw, type) {
     cast,
     director: director || null,
     trailer_key: trailer?.key ?? null,
-    trailer_official: Boolean(trailer?.official),
+    trailer_official: Boolean(trailer?.official && trailer?.type === 'Trailer'),
     runtime_minutes: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
   };
 }
@@ -379,18 +439,14 @@ function badRequest() {
 async function fetchTmdbJson(url, fetchFn, token, timeoutMs) {
   let res;
   try {
-    res = await fetchWithTimeout(fetchFn, url, { headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
+    res = await fetchJsonWithTimeout(fetchFn, url, { headers: { Authorization: `Bearer ${token}` } }, timeoutMs);
   } catch {
     return { status: 502, json: { error: 'upstream' } };
   }
-  if (!res) return { status: 502, json: { error: 'upstream' } };
+  if (!res || res.status === 0) return { status: 502, json: { error: 'upstream' } };
   if (res.status === 429) return { status: 429, json: { error: 'rate_limited' } };
-  if (res.status >= 400) return { status: 502, json: { error: 'upstream' } };
-  try {
-    return { status: 200, data: await res.json() };
-  } catch {
-    return { status: 502, json: { error: 'upstream' } };
-  }
+  if (res.status >= 400 || res.jsonError) return { status: 502, json: { error: 'upstream' } };
+  return { status: 200, data: res.data };
 }
 
 /**

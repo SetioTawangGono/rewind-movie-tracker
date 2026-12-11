@@ -26,3 +26,11 @@ test('tab tidak bisa keluar diam-diam dari mode reset', () => {
   assert.equal(canLeaveResetMode('reset', 'masuk', { explicit: true }), true);
   assert.equal(canLeaveResetMode('masuk', 'daftar'), true);
 });
+
+test('hash konfirmasi signup dan label error reset dibedakan', () => {
+  const confirmed = parseAuthHash('#access_token=x&type=signup');
+  assert.equal(confirmed.kind, 'confirmed');
+  assert.match(confirmed.message, /terkonfirmasi/);
+  assert.match(resetRequestOutcome({ error: 'x', code: 'validation_failed' }).message, /Format email/);
+  assert.match(resetRequestOutcome({ error: 'x', code: 'captcha_failed' }).message, /keamanan/);
+});

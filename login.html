@@ -142,11 +142,14 @@
     let mode = authHash.kind === 'recovery'
       ? 'reset'
       : location.hash === '#daftar' ? 'daftar' : 'masuk';
-    if (authHash.kind !== 'none' && location.hash !== '#daftar') {
-      // Bersihkan token/error dari URL supaya tidak tertinggal di riwayat.
-      history.replaceState(null, '', `${location.pathname}${location.search}`);
-    }
-    if (mode !== 'reset') redirectIfSignedIn({ getSession, redirect });
+    // JANGAN bersihkan hash sekarang: supabase-js membaca token recovery/
+    // konfirmasi dari hash secara async. replaceState terlalu awal bisa
+    // membuang token sebelum sesi terbentuk (reset selalu gagal).
+    // Hash dibersihkan setelah sesi/event auth terbaca, atau untuk hash
+    // error (tidak ada token) langsung.
+    const cleanHash = () => history.replaceState(null, '', `${location.pathname}${location.search}`);
+    if (authHash.kind === 'error') cleanHash();
+    if (mode !== 'reset' && authHash.kind !== 'confirmed') redirectIfSignedIn({ getSession, redirect });
 
     const title = document.getElementById('auth-title');
     const submit = document.getElementById('auth-submit');
@@ -212,9 +215,19 @@
       playChip(); setMode('daftar');
     });
     forgotBtn.addEventListener('click', () => { playChip(); setMode('lupa'); emailEl.focus(); });
-    backBtn.addEventListener('click', () => {
+    backBtn.addEventListener('click', async () => {
       if (!canLeaveResetMode(mode, 'masuk', { explicit: true })) return;
-      playChip(); setMode('masuk');
+      playChip();
+      if (mode === 'reset') {
+        // Batal reset: matikan sesi recovery, jangan tinggal hidup.
+        backBtn.disabled = true;
+        try { await signOut(); } catch { /* tetap keluar mode reset */ }
+        backBtn.disabled = false;
+        cleanHash();
+        passwordEl.value = '';
+        confirmEl.value = '';
+      }
+      setMode('masuk');
     });
     setMode(mode);
     if (authHash.kind === 'error') {
@@ -224,8 +237,24 @@
     }
 
     onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setMode('reset');
+      if (event === 'PASSWORD_RECOVERY') { setMode('reset'); cleanHash(); }
+      if (event === 'SIGNED_IN' && authHash.kind === 'confirmed') cleanHash();
     });
+    if (authHash.kind === 'recovery' || authHash.kind === 'confirmed') {
+      // Sesi dari hash terbaca -> baru bersihkan URL. Bila sesi tidak
+      // terbentuk (token rusak), hash tetap dibersihkan sesudah cek ini
+      // dan pengguna melihat form reset/masuk untuk minta tautan baru.
+      getSession().then((session) => {
+        cleanHash();
+        if (authHash.kind === 'confirmed') {
+          if (session) redirect('dashboard.html');
+          else { setMode('masuk'); showSuccess(authHash.message); }
+        } else if (!session && mode === 'reset') {
+          setMode('lupa');
+          showError('Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru dari sini.');
+        }
+      }).catch(() => cleanHash());
+    }
 
     const toggle = document.getElementById('password-toggle');
     toggle.addEventListener('click', () => {

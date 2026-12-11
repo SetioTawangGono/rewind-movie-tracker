@@ -102,11 +102,21 @@ export function createDebouncedAutosave({ save, delay = 800, setTimer = setTimeo
       scheduleFlush();
     },
     flush,
+    /** Batalkan tertunda; kembalikan snapshot untuk dipulihkan, atau null. */
     cancel() {
       if (timer != null) clearTimer(timer);
       timer = null;
+      const snapshot = hasPending ? { value: pending } : null;
       pending = undefined;
       hasPending = false;
+      return snapshot;
+    },
+    restore(snapshot) {
+      if (!snapshot) return false;
+      pending = snapshot.value;
+      hasPending = true;
+      scheduleFlush();
+      return true;
     },
     get pending() { return hasPending || saving != null; },
     get hasPending() { return hasPending; },

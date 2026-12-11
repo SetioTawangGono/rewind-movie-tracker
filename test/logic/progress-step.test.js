@@ -42,7 +42,7 @@ test('cancelPending membatalkan simpan tertunda (undo)', async () => {
   const saved = [];
   const saver = createOptimisticSaver({ save: async (v) => saved.push(v), rollback: () => {}, delay: 10 });
   saver.schedule(11, 10);
-  assert.equal(saver.cancelPending(), true);
+  assert.deepEqual(saver.cancelPending(), { value: 11, prev: 10 });
   await wait(30);
   assert.deepEqual(saved, []);
 });

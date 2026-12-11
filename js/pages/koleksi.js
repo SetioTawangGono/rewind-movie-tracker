@@ -102,8 +102,8 @@ export async function initKoleksi(main, redirect) {
   tahun.insertAdjacentHTML('beforeend', years.map((y) => `<option value="${y}">${y}</option>`).join(''));
 
   function readFilters() {
-    const type = main.querySelector('#type .filter-chip[aria-pressed="true"]').dataset.type;
-    const status = statusChips.querySelector('.filter-chip[aria-pressed="true"]').dataset.status;
+    const type = main.querySelector('#type .filter-chip[aria-pressed="true"]')?.dataset.type;
+    const status = statusChips.querySelector('.filter-chip[aria-pressed="true"]')?.dataset.status;
     const genre = genreChips.querySelector('.filter-chip[aria-pressed="true"]')?.dataset.genre;
     return {
       query: q.value.trim(),
@@ -191,8 +191,12 @@ export async function initKoleksi(main, redirect) {
     if (saved) {
       q.value = saved.q;
       const applyChip = (container, attr, value) => {
-        container?.querySelectorAll('.filter-chip').forEach((chip) => {
-          chip.setAttribute('aria-pressed', String((chip.dataset[attr] ?? '') === value));
+        const chips = [...(container?.querySelectorAll('.filter-chip') ?? [])];
+        // Nilai tersimpan tidak ada lagi (mis. genre hilang): jatuh ke
+        // chip pertama (Semua), jangan tidak ada yang aktif.
+        const target = chips.some((c) => (c.dataset[attr] ?? '') === value) ? value : (chips[0]?.dataset[attr] ?? '');
+        chips.forEach((chip) => {
+          chip.setAttribute('aria-pressed', String((chip.dataset[attr] ?? '') === target));
         });
       };
       applyChip(statusChips, 'status', saved.status);

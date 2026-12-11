@@ -17,7 +17,7 @@ import {
   formatVotesID,
   formatRuntimeID,
 } from '../logic/scores.js';
-import { applyStatusChange } from '../logic/status.js';
+import { applyStatusChange, localDateString } from '../logic/status.js';
 import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
 import { overviewForDisplay } from '../logic/overview.js';
@@ -274,9 +274,9 @@ export async function initDetail(main, redirect) {
       err.code = 'queue_closed';
       return Promise.reject(err);
     }
-    return mutationQueue.enqueue(async () => {
-      const data = await updateTitle(t.id, patch);
-      if (data?.updated_at) t.updated_at = data.updated_at;
+    return mutationQueue.enqueue(async (ctx) => {
+      const data = await updateTitle(t.id, patch, ctx?.signal);
+      if (ctx?.isCurrent() && data?.updated_at) t.updated_at = data.updated_at;
       return data;
     });
   }
@@ -424,7 +424,21 @@ export async function initDetail(main, redirect) {
     };
     btn.addEventListener('mousemove', (e) => paintStars(valueAt(e)));
     btn.addEventListener('mouseleave', () => paintStars(rating));
-    btn.addEventListener('focus', () => paintStars(n * 2));
+    btn.addEventListener('focus', () => paintStars(rating ?? n * 2));
+    btn.addEventListener('keydown', (e) => {
+      // Panah kiri/kanan: nilai ganjil (setengah bintang) bisa keyboard.
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      const base = rating ?? 0;
+      const next = e.key === 'Home' ? 1
+        : e.key === 'End' ? 10
+        : Math.min(10, Math.max(1, base + (e.key === 'ArrowRight' ? 1 : -1)));
+      playStar(next);
+      setRating(next);
+      const target = main.querySelector(`[data-star="${Math.ceil(next / 2)}"]`);
+      target?.focus();
+      paintStars(next);
+    });
     btn.addEventListener('blur', () => paintStars(rating));
     btn.addEventListener('click', (e) => {
       // Keyboard (detail 0) = bintang penuh; klik yang sama lagi = hapus.
@@ -480,9 +494,9 @@ export async function initDetail(main, redirect) {
       playDone();
     }
     try {
-      const data = await mutationQueue.enqueue(async () => {
-        const patch = applyStatusChange(t, next, new Date().toISOString().slice(0, 10));
-        const saved = await updateTitle(t.id, patch);
+      const data = await mutationQueue.enqueue(async (ctx) => {
+        const patch = applyStatusChange(t, next, localDateString());
+        const saved = await updateTitle(t.id, patch, ctx?.signal);
         if (saved?.updated_at) t.updated_at = saved.updated_at;
         return saved;
       });
@@ -595,7 +609,7 @@ export async function initDetail(main, redirect) {
         current_episode: numberOrNull(episodeEl),
       };
       if (nextStatus !== t.status) {
-        Object.assign(patch, applyStatusChange(t, nextStatus, new Date().toISOString().slice(0, 10)));
+        Object.assign(patch, applyStatusChange(t, nextStatus, localDateString()));
       }
       const savedTitle = await mutate(patch);
       Object.assign(t, savedTitle);
@@ -627,16 +641,21 @@ export async function initDetail(main, redirect) {
     // Hapus adalah barrier: batalkan autosave tertunda dan tutup antrean
     // supaya tidak ada update yang enqueue sesudah baris terhapus.
     deleted = true;
-    progressSaver.cancelPending();
-    ratingSaver.cancelPending();
-    notesAutosave.cancel();
+    const pendingProgress = progressSaver.cancelPending();
+    const pendingRating = ratingSaver.cancelPending();
+    const pendingNotes = notesAutosave.cancel();
     try {
-      await mutationQueue.enqueueBarrier(() => deleteTitle(t.id));
+      await mutationQueue.enqueueBarrier((ctx) => deleteTitle(t.id, ctx?.signal));
       playDelete();
       setTimeout(() => { location.href = 'koleksi.html'; }, 200);
     } catch (err) {
       deleted = false;
       mutationQueue.reopen();
+      // Hapus gagal: pulihkan autosave tertunda yang tadi dibatalkan,
+      // jangan hilang diam-diam.
+      progressSaver.restorePending(pendingProgress);
+      ratingSaver.restorePending(pendingRating);
+      notesAutosave.restore(pendingNotes);
       delBtn.disabled = false;
       if (redirect && handleAuthError(err, redirect)) return;
       showToast('Gagal menghapus', true);

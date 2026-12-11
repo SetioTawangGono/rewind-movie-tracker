@@ -77,3 +77,10 @@ test('state koleksi: serialize/parse bolak-balik, rusak jadi null', () => {
   assert.equal(parseKoleksiState('42'), null);
   assert.equal(parseKoleksiState(serializeKoleksiState({ scrollY: -5 })).scrollY, 0);
 });
+
+test('state koleksi basi divalidasi, tidak crash', () => {
+  const s = parseKoleksiState(JSON.stringify({
+    q: 42, status: 'ngawur', type: 'buku', genre: 'Drama', year: 'abc', ratingMin: '99', scrollY: -5,
+  }));
+  assert.deepEqual(s, { q: '', status: '', type: '', genre: 'Drama', year: '', ratingMin: '', scrollY: 0 });
+});
