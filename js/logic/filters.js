@@ -23,3 +23,27 @@ export function filterTitles(ts, f = {}) {
       return tb - ta;
     });
 }
+
+/**
+ * Label jumlah hasil panel filter: total saja bila tidak ada yang
+ * tersaring, "X dari Y judul" bila filter mempersempit hasil.
+ * @param {number} found
+ * @param {number} total
+ * @returns {string}
+ */
+export function resultCountLabel(found, total) {
+  if (!total) return '0 judul';
+  return found === total ? `${total} judul` : `${found} dari ${total} judul`;
+}
+
+/**
+ * Ada filter aktif selain keadaan bawaan (Semua/kosong)?
+ * Dipakai menghidupkan tombol Reset hanya saat memang ada yang direset.
+ * @param {import('../types.js').Filters} [f]
+ * @returns {boolean}
+ */
+export function hasActiveFilters(f = {}) {
+  return Boolean(
+    f.query || f.type || f.status || f.genre || f.year != null || f.minRating != null,
+  );
+}

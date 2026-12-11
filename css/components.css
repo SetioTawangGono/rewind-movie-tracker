@@ -1900,3 +1900,123 @@ button.rail-card__title:hover { color: var(--gold); }
 
 /* Dashboard pengguna lama: sapaan ringkas, lanjut nonton langsung naik. */
 .headline--compact { font-size: clamp(28px, 4vw, 40px); }
+
+/* Panel filter Koleksi: satu panel kaca ringkas, bukan form bertumpuk.
+   Baris atas cari + tahun + rating + reset sejajar; status dan tipe
+   sebaris dengan label kecil dan pemisah halus; genre wrap rapi. */
+.filter-panel {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012)),
+    rgba(16,16,18,0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: 0 18px 44px rgba(0,0,0,0.35);
+}
+.filter-panel__top {
+  display: grid; grid-template-columns: minmax(0,1fr) 122px 192px auto;
+  gap: 10px; align-items: stretch;
+}
+.filter-search { position: relative; min-width: 0; }
+.filter-search__icon {
+  position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+  width: 17px; height: 17px; color: var(--text-muted); pointer-events: none;
+}
+.filter-panel .input, .filter-panel .select {
+  min-height: 44px; border-radius: 999px;
+  background: rgba(10,10,12,0.55); border-color: var(--line);
+  font-size: 14.5px;
+}
+.filter-panel .input { padding-left: 44px; height: 100%; }
+.filter-panel .select { padding: 10px 36px 10px 18px; cursor: pointer; }
+.filter-panel .input:hover, .filter-panel .select:hover { border-color: var(--line-strong); }
+.filter-reset {
+  min-height: 44px; border-radius: 999px; padding: 10px 20px;
+  white-space: nowrap; font-size: 14.5px;
+}
+.filter-reset:disabled { opacity: 0.38; cursor: default; }
+.filter-reset:disabled:hover { background: transparent; border-color: var(--line-strong); color: var(--text-warm); }
+.filter-panel__row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px;
+  border-top: 1px solid var(--line); padding-top: 14px;
+}
+.filter-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.filter-group .rail-wrap { min-width: 0; }
+.filter-group__label {
+  flex: 0 0 auto;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
+}
+.filter-divider { width: 1px; height: 24px; background: var(--line-strong); flex: 0 0 auto; }
+.filter-panel .chip-rail {
+  gap: 6px; padding: 3px;
+  scrollbar-width: none;
+}
+.filter-panel .chip-rail::-webkit-scrollbar { display: none; }
+.filter-panel .filter-chip {
+  min-height: 40px; padding: 8px 13px; font-size: 13.5px;
+  background: rgba(255,255,255,0.02);
+}
+.filter-panel .filter-chip small {
+  opacity: 0.55; font-family: var(--font-mono); font-size: 11px; font-weight: 400;
+  margin-left: 2px;
+}
+/* Emas hanya untuk filter yang benar-benar dipilih; chip "Semua" aktif
+   netral hangat supaya tidak ada emas dobel/tripel saat keadaan bawaan. */
+.filter-panel .filter-chip[aria-pressed='true'] {
+  background: var(--gold); border-color: var(--gold); color: #0A0A0C;
+}
+.filter-panel .filter-chip[data-status=''][aria-pressed='true'],
+.filter-panel .filter-chip[data-type=''][aria-pressed='true'],
+.filter-panel .filter-chip[data-genre=''][aria-pressed='true'] {
+  background: rgba(243,239,232,0.13); border-color: rgba(243,239,232,0.35);
+  color: var(--text-warm);
+}
+.filter-count {
+  margin: 0 0 0 auto; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 11.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.filter-count b { color: var(--gold); font-size: 13px; font-weight: 600; }
+.filter-group--genre {
+  align-items: flex-start;
+  border-top: 1px solid var(--line); padding-top: 14px;
+}
+.filter-group--genre .filter-group__label { padding-top: 14px; }
+.filter-group--genre .rail-wrap { flex: 1 1 auto; }
+.filter-panel .chip-rail--genre { flex-wrap: wrap; overflow: visible; }
+/* Fade tepi rel menyatu dengan warna panel, bukan hitam pekat. */
+.filter-panel .rail-wrap::before { background: linear-gradient(to right, rgba(18,18,20,0.92), transparent); }
+.filter-panel .rail-wrap::after { background: linear-gradient(to left, rgba(18,18,20,0.92), transparent); }
+
+@media (max-width: 760px) {
+  .filter-panel { padding: 14px; gap: 12px; }
+  .filter-panel__top { grid-template-columns: 1fr 1fr; }
+  .filter-search { grid-column: 1 / -1; }
+  .filter-panel .select { width: 100%; padding-left: 16px; }
+  .filter-reset { grid-column: 1 / -1; width: 100%; }
+  .filter-panel__row { gap: 10px; }
+  .filter-group { flex: 1 1 100%; }
+  .filter-group .rail-wrap { flex: 1 1 auto; }
+  /* Tipe dan jumlah hasil berbagi satu baris di HP; label Tipe
+     disembunyikan visual (aria-label grup tetap ada). */
+  .filter-panel__row .filter-group:nth-of-type(2) { flex: 0 1 auto; }
+  .filter-panel__row .filter-group:nth-of-type(2) .filter-group__label { display: none; }
+  .filter-panel .select { font-size: 13.5px; padding-left: 14px; padding-right: 30px; }
+  .filter-divider { display: none; }
+  .filter-count { margin-left: auto; font-size: 10.5px; letter-spacing: 0.04em; }
+  .filter-count b { font-size: 12px; }
+  /* Genre di HP: rel geser satu baris, scrollbar sangat tipis redup. */
+  .filter-panel .chip-rail--genre {
+    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 9px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(228,192,99,0.32) transparent;
+  }
+  .filter-panel .chip-rail--genre::-webkit-scrollbar { display: block; height: 4px; }
+  .filter-panel .chip-rail--genre::-webkit-scrollbar-track { background: transparent; }
+  .filter-panel .chip-rail--genre::-webkit-scrollbar-thumb {
+    background: rgba(228,192,99,0.32); border-radius: 999px;
+  }
+}
