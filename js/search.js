@@ -15,6 +15,7 @@
  *   total_seasons: number|null,
  *   total_episodes: number|null,
  *   backdrop_url: string|null,
+ *   overview_lang?: 'id'|'en'|null,
  * }} Metadata
  */
 
