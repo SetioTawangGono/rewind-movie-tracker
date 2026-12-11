@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepValue, createOptimisticSaver } from '../../js/logic/progress-step.js';
+import { stepValue, parseProgressValue, createOptimisticSaver } from '../../js/logic/progress-step.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,4 +45,12 @@ test('cancelPending membatalkan simpan tertunda (undo)', async () => {
   assert.equal(saver.cancelPending(), true);
   await wait(30);
   assert.deepEqual(saved, []);
+});
+
+test('parseProgressValue menolak negatif dan desimal ketikan manual', () => {
+  assert.equal(parseProgressValue(''), null);
+  assert.equal(parseProgressValue('-3'), 0);
+  assert.equal(parseProgressValue('2.9'), 2);
+  assert.equal(parseProgressValue('120'), 120);
+  assert.equal(parseProgressValue('abc'), null);
 });

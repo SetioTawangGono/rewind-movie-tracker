@@ -240,7 +240,11 @@ async function handleDetails(body, fetchFn, token, timeoutMs) {
     ? mapExtras(extra.data, body.type)
     : { cast: [], director: null, trailer_key: null, trailer_official: false, runtime_minutes: null };
   extras.runtime_minutes ??= mapExtras(meta.data, body.type).runtime_minutes;
-  return { status: 200, json: { metadata: mapDetails(meta.data, body.type, extra.status === 200 ? extra.data : null), extras } };
+  return {
+    status: 200,
+    partial: extra.status !== 200,
+    json: { metadata: mapDetails(meta.data, body.type, extra.status === 200 ? extra.data : null), extras },
+  };
 }
 
 /**
@@ -256,8 +260,6 @@ export async function handleTmdbRequest(body, fetchFn, token, opts = {}) {
   }));
   const cache = opts.cache === false ? null : (opts.cache ?? state.cache);
   const limiter = opts.rateLimiter === false ? null : (opts.rateLimiter ?? state.limiter);
-  const gate = rateLimitGate(limiter, opts.clientIp);
-  if (gate) return gate;
   const timeoutMs = opts.timeoutMs;
 
   const cacheKey = (() => {
@@ -275,14 +277,20 @@ export async function handleTmdbRequest(body, fetchFn, token, opts = {}) {
     : 15 * 60_000;
   if (cache && cacheKey) {
     const hit = cache.get(cacheKey);
-    if (hit) return hit;
+    if (hit) return hit; // cache hit tidak memakan kuota rate limit
   }
+  const gate = rateLimitGate(limiter, opts.clientIp);
+  if (gate) return gate;
   const remember = (result) => {
     if (cache && cacheKey) {
-      if (result.status === 200) cache.set(cacheKey, result, ttlMs);
-      else if (result.status === 429) cache.set(cacheKey, result, 60_000);
+      if (result.status === 200) {
+        // Parsial (extras gagal) atau hasil kosong: TTL menit, bukan jam.
+        const empty = Array.isArray(result.json?.results) && result.json.results.length === 0;
+        cache.set(cacheKey, result, result.partial || empty ? 2 * 60_000 : ttlMs);
+      } else if (result.status === 429) cache.set(cacheKey, result, 60_000);
     }
-    return result;
+    const { partial, ...clean } = result;
+    return clean;
   };
 
   if (body?.mode === 'details') return remember(await handleDetails(body, fetchFn, token, timeoutMs));

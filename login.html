@@ -130,16 +130,22 @@
   <script type="module">
     import { getSession, signIn, signUp, signOut, requestPasswordReset, updatePassword, onAuthStateChange } from './js/auth.js';
     import { redirectIfSignedIn } from './js/guard.js';
+    import { parseAuthHash, resetRequestOutcome, canLeaveResetMode } from './js/logic/auth-flow.js';
     import { attachGlobalSounds, playChip, playError, playLogin, playToastSuccess } from './js/ui/sound.js';
 
     attachGlobalSounds();
     const redirect = (u) => { location.href = u; };
 
-    // Tautan reset email kembali ke halaman ini dengan sesi recovery.
-    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-    let mode = hashParams.get('type') === 'recovery'
+    // Tautan reset email kembali ke halaman ini dengan sesi recovery,
+    // atau hash error bila token kedaluwarsa/sudah dipakai.
+    const authHash = parseAuthHash(location.hash);
+    let mode = authHash.kind === 'recovery'
       ? 'reset'
       : location.hash === '#daftar' ? 'daftar' : 'masuk';
+    if (authHash.kind !== 'none' && location.hash !== '#daftar') {
+      // Bersihkan token/error dari URL supaya tidak tertinggal di riwayat.
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    }
     if (mode !== 'reset') redirectIfSignedIn({ getSession, redirect });
 
     const title = document.getElementById('auth-title');
@@ -186,17 +192,36 @@
       passwordEl.autocomplete = m === 'masuk' ? 'current-password' : 'new-password';
       forgotBtn.hidden = m !== 'masuk';
       backBtn.hidden = !(m === 'lupa' || m === 'reset');
+      backBtn.textContent = m === 'reset' ? 'Batalkan reset, kembali masuk' : 'Kembali masuk';
+      // Selama reset, tab Masuk/Daftar dikunci: keluar hanya lewat tombol
+      // batal eksplisit, bukan klik tab yang diam-diam membuang sesi recovery.
+      tabMasuk.disabled = m === 'reset';
+      tabDaftar.disabled = m === 'reset';
       noteEl.textContent = ui.note;
       noteEl.hidden = !ui.note;
       errorEl.hidden = true;
       errorEl.className = 'form-error';
     }
 
-    tabMasuk.addEventListener('click', () => { playChip(); setMode('masuk'); });
-    tabDaftar.addEventListener('click', () => { playChip(); setMode('daftar'); });
+    tabMasuk.addEventListener('click', () => {
+      if (!canLeaveResetMode(mode, 'masuk')) return;
+      playChip(); setMode('masuk');
+    });
+    tabDaftar.addEventListener('click', () => {
+      if (!canLeaveResetMode(mode, 'daftar')) return;
+      playChip(); setMode('daftar');
+    });
     forgotBtn.addEventListener('click', () => { playChip(); setMode('lupa'); emailEl.focus(); });
-    backBtn.addEventListener('click', () => { playChip(); setMode('masuk'); });
+    backBtn.addEventListener('click', () => {
+      if (!canLeaveResetMode(mode, 'masuk', { explicit: true })) return;
+      playChip(); setMode('masuk');
+    });
     setMode(mode);
+    if (authHash.kind === 'error') {
+      setMode('lupa');
+      // showError didefinisikan di bawah; tampilkan setelah definisi lewat microtask.
+      queueMicrotask(() => showError(authHash.message));
+    }
 
     onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setMode('reset');
@@ -266,13 +291,15 @@
       try {
         if (mode === 'lupa') {
           const result = await requestPasswordReset(email, `${location.origin}${location.pathname}`);
-          if (result.error && result.code === 'over_request_rate_limit') {
-            showError(ERROR_MESSAGES.over_request_rate_limit);
+          const outcome = resetRequestOutcome(result);
+          if (!outcome.ok) {
+            // Error server/SMTP jujur sebagai gagal, bukan seolah terkirim.
+            showError(outcome.message);
             return;
           }
           // Pesan netral: tidak membocorkan email terdaftar atau tidak.
           setMode('masuk');
-          showSuccess('Kalau email itu terdaftar, tautan reset sudah dikirim. Cek kotak masuk dan folder spam, lalu klik tautannya.');
+          showSuccess(outcome.message);
           return;
         }
         if (mode === 'reset') {
@@ -282,6 +309,7 @@
             return;
           }
           await signOut();
+          history.replaceState(null, '', `${location.pathname}${location.search}`);
           setMode('masuk');
           passwordEl.value = '';
           confirmEl.value = '';

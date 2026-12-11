@@ -9,7 +9,7 @@ import { posterSrc } from '../logic/poster.js';
 import { genreLabel } from '../logic/genres.js';
 import { cleanOverview, overviewForDisplay } from '../logic/overview.js';
 import { formatRuntimeID } from '../logic/scores.js';
-import { ownedByTmdb, PREVIEW_STATUS_OPTIONS, isPreviewStatus } from '../logic/preview.js';
+import { ownedByTmdb, ownedKey, PREVIEW_STATUS_OPTIONS, isPreviewStatus } from '../logic/preview.js';
 import { renderScores, renderAvailability, heroScoresHtml, countryName } from './detail-panels.js';
 import { enhanceRail } from '../rail.js';
 import { showUndoToast } from './toast.js';
@@ -83,6 +83,7 @@ export function openTitlePreview(result, opts = {}) {
   let metadata = opts.previewData?.metadata ?? null;
   let archiveId = opts.archiveId ?? null;
   let closed = false;
+  let archiving = false;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'preview-backdrop';
@@ -162,6 +163,8 @@ export function openTitlePreview(result, opts = {}) {
   }
 
   async function archive(e) {
+    if (archiving) return;
+    archiving = true;
     const btn = e.currentTarget;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Mengarsipkan…';
@@ -170,25 +173,40 @@ export function openTitlePreview(result, opts = {}) {
       metadata = fetched?.metadata ?? null;
     }
     if (!metadata) {
+      archiving = false;
       playError();
       showUndoToast('Gagal mengambil data judul.');
-      renderActions();
+      if (!closed) renderActions();
       return;
     }
-    const { title, error } = await addTitle({ ...metadata, status: selectedStatus });
-    if (error && error !== 'duplicate') {
+    const payload = { ...metadata, status: selectedStatus };
+    if (selectedStatus === 'selesai') payload.finished_on = new Date().toISOString().slice(0, 10);
+    let title; let error;
+    try {
+      ({ title, error } = await addTitle(payload));
+    } catch {
+      archiving = false;
       playError();
       showUndoToast('Gagal mengarsipkan judul.');
-      renderActions();
+      if (!closed) renderActions();
+      return;
+    }
+    if (error && error !== 'duplicate') {
+      archiving = false;
+      playError();
+      showUndoToast('Gagal mengarsipkan judul.');
+      if (!closed) renderActions();
       return;
     }
     if (error === 'duplicate') {
       // Sudah ada di arsip (mis. ditambah dari permukaan lain): cari id-nya.
       try {
-        archiveId = ownedByTmdb(await listTitles()).get(result.tmdb_id) ?? null;
+        archiveId = ownedByTmdb(await listTitles()).get(ownedKey(result.type, result.tmdb_id)) ?? null;
       } catch { archiveId = null; }
+      archiving = false;
       showUndoToast(`"${result.title}" sudah ada di arsipmu.`);
       opts.onArchived?.(archiveId ? { id: archiveId } : null);
+      if (closed) return;
       if (archiveId) {
         renderActions();
         actionsEl.querySelector('a.btn')?.focus();
@@ -199,9 +217,14 @@ export function openTitlePreview(result, opts = {}) {
       return;
     }
     archiveId = title.id;
+    archiving = false;
     playArchive();
     showUndoToast(`"${result.title}" masuk arsip.`);
     opts.onArchived?.(title);
+    // Modal boleh ditutup saat arsip jalan: insert tetap selesai sekali,
+    // permukaan asal tetap diperbarui lewat onArchived, tanpa render/fokus
+    // ke modal yang sudah hilang.
+    if (closed) return;
     renderActions();
     actionsEl.querySelector('a.btn')?.focus();
   }
@@ -337,7 +360,15 @@ export function openTitlePreview(result, opts = {}) {
       const data = {
         metadata: details.metadata, extras: details.extras, scores, availability, country,
       };
-      previewCache.set(cacheKey, { data, expiresAt: Date.now() + PREVIEW_CACHE_MS });
+      // Hasil gagal tidak di-cache 10 menit: tanpa metadata jangan cache,
+      // parsial (skor/ketersediaan gagal) hanya 1 menit.
+      if (data.metadata) {
+        const complete = data.scores && data.availability;
+        previewCache.set(cacheKey, {
+          data,
+          expiresAt: Date.now() + (complete ? PREVIEW_CACHE_MS : 60_000),
+        });
+      }
       applyData(data);
     })().catch(() => {});
   }

@@ -13,6 +13,12 @@ export async function getProfile() {
 /** @param {{display_name?: string|null, country?: string}} patch */
 export async function updateProfile(patch) {
   const { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('profiles').update(patch).eq('id', user.id);
+  if (!user) throw new Error('Sesi tidak ditemukan');
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(patch)
+    .eq('id', user.id)
+    .select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error('Profil tidak ditemukan, tidak ada yang tersimpan');
 }

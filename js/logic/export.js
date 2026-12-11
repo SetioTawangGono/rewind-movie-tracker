@@ -14,7 +14,13 @@ function cell(t, key) {
 }
 
 function csvEscape(value) {
-  return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  // Netralkan formula injection: sel yang diawali = + - @ (atau tab/CR
+  // sebelum tanda itu) diberi awalan apostrof supaya spreadsheet
+  // membacanya sebagai teks, bukan rumus.
+  const safe = /^[\t\r ]*[=+\-@]/.test(value) || /^[\t\r]/.test(value)
+    ? `'${value}`
+    : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export function titlesToCsv(titles) {

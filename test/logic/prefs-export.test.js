@@ -30,3 +30,19 @@ test('ekspor CSV dan JSON dari koleksi', () => {
   assert.equal(json.judul[0].rating, 9);
   assert.equal(titlesToCsv([]).split('\n').length, 1);
 });
+
+test('CSV formula injection dinetralkan untuk semua awalan berbahaya', () => {
+  const csv = titlesToCsv([
+    { title: '=2+5', type: 'film', notes: '+SUM(A1:A2)' },
+    { title: '-2+5', type: 'film', notes: '@SUM(A1:A2)' },
+    { title: '\t=2+5', type: 'film', notes: '\r=2+5' },
+    { title: 'Normal', type: 'film', notes: 'biasa saja' },
+  ]);
+  assert.match(csv, /'=2\+5/);
+  assert.match(csv, /'\+SUM/);
+  assert.match(csv, /'-2\+5/);
+  assert.match(csv, /'@SUM/);
+  assert.match(csv, /'\t=2\+5/);
+  assert.ok(!csv.split('\n').some((line) => line.startsWith('=2+5')));
+  assert.match(csv, /Normal,film/);
+});

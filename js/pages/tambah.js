@@ -11,7 +11,7 @@ import { emptyStateHtml, mountEmptyPosters } from '../ui/empty.js';
 import { attachPosterGlow } from '../ui/poster-glow.js';
 import { playArchive, playChip, playError } from '../ui/sound.js';
 import { enhanceRail } from '../rail.js';
-import { ownedByTmdb, previewAction } from '../logic/preview.js';
+import { ownedByTmdb, ownedKey, previewAction } from '../logic/preview.js';
 import { openTitlePreview } from '../ui/title-preview.js';
 import { showUndoToast } from '../ui/toast.js';
 import { safePosterUrl } from '../logic/poster.js';
@@ -138,7 +138,7 @@ export function initTambah(main, redirect) {
   let manualType = 'film';
   let seq = 0;
   let timer;
-  /** tmdb_id -> id arsip yang sudah ada di koleksi. */
+  /** type:tmdb_id -> id arsip yang sudah ada di koleksi. */
   let owned = new Map();
 
   function showMessage(text, kind) {
@@ -157,14 +157,14 @@ export function initTambah(main, redirect) {
   function wirePreview(scope, found) {
     scope.querySelectorAll('[data-preview-tmdb]').forEach((el) => {
       el.addEventListener('click', () => {
-        const r = found.find((x) => x.tmdb_id === Number(el.dataset.previewTmdb));
-        if (r) openTitlePreview(r, { onArchived: (t) => markOwned(r.tmdb_id, t?.id) });
+        const r = found.find((x) => x.tmdb_id === Number(el.dataset.previewTmdb) && x.type === el.dataset.previewType);
+        if (r) openTitlePreview(r, { onArchived: (t) => markOwned(r, t?.id) });
       });
     });
   }
-  function markOwned(tmdbId, archiveId) {
-    if (archiveId) owned.set(tmdbId, archiveId);
-    main.querySelectorAll(`[data-card-tmdb="${tmdbId}"]`).forEach((card) => {
+  function markOwned(result, archiveId) {
+    if (archiveId) owned.set(ownedKey(result.type, result.tmdb_id), archiveId);
+    main.querySelectorAll(`[data-card-tmdb="${result.type}:${result.tmdb_id}"]`).forEach((card) => {
       card.querySelectorAll('button[data-i]').forEach((btn) => { btn.outerHTML = ownedButton(); });
       if (archiveId) {
         card.querySelectorAll('[data-preview-tmdb]').forEach((el) => {
@@ -198,7 +198,7 @@ export function initTambah(main, redirect) {
         ? `<a class="tambah-result__title" href="detail.html?id=${escapeHtml(action.id)}">${escapeHtml(r.title)}</a>`
         : `<button class="tambah-result__title" type="button" ${previewAttrs(r)}>${escapeHtml(r.title)}</button>`;
       return `
-      <article class="card card--raised tambah-result" data-card-tmdb="${r.tmdb_id}">
+      <article class="card card--raised tambah-result" data-card-tmdb="${r.type}:${r.tmdb_id}">
         ${posterHtml}
         <div class="tambah-result__body">
           <div>${titleHtml}</div>
@@ -207,7 +207,7 @@ export function initTambah(main, redirect) {
             <span class="chip">${r.type === 'series' ? 'Series' : 'Film'}</span>
           </div>
         </div>
-        ${owned.has(r.tmdb_id)
+        ${owned.has(ownedKey(r.type, r.tmdb_id))
           ? ownedButton()
           : `<button class="btn btn--ghost" type="button" data-i="${i}">Tambah</button>`}
       </article>`;
@@ -241,10 +241,10 @@ export function initTambah(main, redirect) {
             ? `<a class="saran-card__title" href="detail.html?id=${escapeHtml(action.id)}">${escapeHtml(r.title)}</a>`
             : `<button class="saran-card__title" type="button" ${previewAttrs(r)}>${escapeHtml(r.title)}</button>`;
           return `
-          <article class="saran-card" data-card-tmdb="${r.tmdb_id}">
+          <article class="saran-card" data-card-tmdb="${r.type}:${r.tmdb_id}">
             ${posterHtml}
             <div>${titleHtml}</div>
-            ${owned.has(r.tmdb_id)
+            ${owned.has(ownedKey(r.type, r.tmdb_id))
               ? ownedButton()
               : `<button class="btn saran-card__add" type="button" data-i="${i}">+ Arsipkan</button>`}
           </article>`;
@@ -270,7 +270,7 @@ export function initTambah(main, redirect) {
       if (error) {
         showMessage(errorMessage(error), error === 'duplicate' ? 'ok' : 'error');
         if (error === 'duplicate') {
-          markOwned(r.tmdb_id, owned.get(r.tmdb_id));
+          markOwned(r, owned.get(ownedKey(r.type, r.tmdb_id)));
           if (btn.isConnected) btn.outerHTML = ownedButton();
         } else {
           btn.disabled = false;
@@ -279,7 +279,7 @@ export function initTambah(main, redirect) {
       }
       playArchive();
       showMessage('Ditambahkan ke koleksi sebagai Mau ditonton', 'ok');
-      markOwned(r.tmdb_id, title?.id);
+      markOwned(r, title?.id);
       if (btn.isConnected) btn.outerHTML = ownedButton();
       if (title?.id) {
         showUndoToast(`"${r.title}" masuk arsip. Statusnya?`, {

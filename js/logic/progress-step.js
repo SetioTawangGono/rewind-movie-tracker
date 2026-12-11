@@ -9,6 +9,14 @@ export function stepValue(current, delta) {
   return Math.max(0, Math.trunc(base) + Math.trunc(delta));
 }
 
+/** Nilai input season/episode ketikan manual: kosong null, negatif/desimal dijepit. */
+export function parseProgressValue(value) {
+  if (value == null || String(value).trim() === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.trunc(n));
+}
+
 /**
  * Penyimpan optimistic ber-debounce dan serial: UI berubah seketika oleh
  * pemanggil, hanya nilai terbaru yang dikirim, dan simpan berikutnya tidak
@@ -119,9 +127,15 @@ export function createOptimisticSaver({ save, rollback, onError, onSaved, delay 
         timer = null;
         settleWaiter(pending.seq, true);
         pending = null;
+        const base = chainBase;
+        const hadBase = hasChainBase;
         hasChainBase = false;
         chainBase = null;
-        return true;
+        // Undo hanya membatalkan bila tujuannya nilai awal rangkaian yang
+        // belum terkirim. Tujuan di tengah (5 -> +1 -> +1 = 7, undo ke 6)
+        // harus tetap disimpan, kalau tidak UI 6 tetapi database 5.
+        if (!hadBase || JSON.stringify(value) === JSON.stringify(base)) return true;
+        return enqueue(value, base);
       }
       return enqueue(value, prev);
     },

@@ -99,9 +99,14 @@
     /* Strip top-10: angka serif outline emas di belakang poster */
     .top10 {
       display: flex; gap: var(--s4); overflow-x: auto; padding: var(--s3) 2px var(--s4);
-      scroll-snap-type: x proximity; scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(228, 192, 99, 0.45) rgba(255, 255, 255, 0.06);
     }
-    .top10::-webkit-scrollbar { display: none; }
+    .top10::-webkit-scrollbar { height: 6px; }
+    .top10::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 999px; }
+    .top10::-webkit-scrollbar-thumb { background: rgba(228, 192, 99, 0.4); border-radius: 999px; }
+    .top10::-webkit-scrollbar-thumb:hover { background: rgba(228, 192, 99, 0.75); }
     .top10__item { scroll-snap-align: start; flex: 0 0 auto; display: flex; align-items: flex-end; }
     .top10__rank {
       font-family: var(--font-display); font-weight: 600; font-size: 140px; line-height: 0.78;
@@ -178,9 +183,10 @@
       max-width: 1200px; margin: 0 auto;
     }
 
-    /* Scroll reveal */
-    .reveal { opacity: 0; transform: translateY(22px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); }
-    .reveal.is-in { opacity: 1; transform: none; }
+    /* Scroll reveal hanya bila JS jalan (kelas .js dari modul landing);
+       tanpa JS/gagal muat, section tetap terlihat penuh. */
+    html.js .reveal { opacity: 0; transform: translateY(22px); transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out); }
+    html.js .reveal.is-in { opacity: 1; transform: none; }
 
     @media (max-width: 760px) {
       .hero { padding: 104px var(--s3) var(--s6); }
@@ -200,7 +206,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .hero__row { animation: none; }
-      .reveal { opacity: 1; transform: none; transition: none; }
+      html.js .reveal { opacity: 1; transform: none; transition: none; }
     }
   </style>
 </head>
@@ -317,6 +323,7 @@
   </div>
 
   <script type="module">
+    document.documentElement.classList.add('js');
     import { applyPosterAssets } from './js/poster-assets.js';
     import { supabase } from './js/supabase.js';
     import { attachGlobalSounds } from './js/ui/sound.js';

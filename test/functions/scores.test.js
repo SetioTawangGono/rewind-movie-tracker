@@ -230,7 +230,7 @@ test('sumber gagal sebagian: yang lain tetap tampil', async () => {
   assert.equal(res.json.scores.imdb, null);
   assert.equal(res.json.scores.rottenTomatoes, null);
   assert.equal(res.json.scores.metacritic.metascore, 96);
-  assert.equal(res.json.scores.letterboxd.rating, 4.6);
+  assert.equal(res.json.scores.letterboxd, null); // 429: slug kedua tidak dicoba
 });
 
 const FILM_TMDB = { ...FILM, tmdb_id: 496243 };
