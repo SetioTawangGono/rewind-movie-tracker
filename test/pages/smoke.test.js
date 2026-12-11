@@ -103,6 +103,21 @@ test('smoke login: wiring reset jujur, tab terkunci, hash dibersihkan', () => {
   assert.ok(!html.includes("result.code === 'over_request_rate_limit'"));
 });
 
+test('smoke login: poster asli TMDB w185, fallback ubin tipografi', () => {
+  const html = readFileSync(new URL('../../login.html', import.meta.url), 'utf8');
+  const posters = html.match(/<img class="auth-collage__poster"[^>]*>/g) ?? [];
+  assert.equal(posters.length, 10);
+  for (const img of posters) {
+    assert.match(img, /src="https:\/\/image\.tmdb\.org\/t\/p\/w185\/[\w-]+\.jpg"/);
+    assert.match(img, /alt=""/);
+    assert.match(img, /loading="(eager|lazy)"/);
+    // Gambar gagal: img dibuang, ubin tipografi di belakangnya tampil.
+    assert.match(img, /onerror="this\.remove\(\)"/);
+  }
+  // Poster tidak boleh kembali lewat bundle data-URI 360KB.
+  assert.ok(!html.includes('poster-assets'));
+});
+
 test('one-file repo persis hasil generator, tanpa drift', () => {
   for (const [name] of ONE_FILE_JOBS) {
     const onDisk = readFileSync(
