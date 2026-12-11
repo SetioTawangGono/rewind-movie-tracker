@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeTitle } from '../helpers.js';
-import { filterTitles } from '../../js/logic/filters.js';
+import { filterTitles, resultCountLabel, hasActiveFilters } from '../../js/logic/filters.js';
 
 function sample() {
   return [
@@ -48,4 +48,19 @@ test('filterTitles tahan created_at rusak', () => {
   ];
   const out = filterTitles(ts, {});
   assert.equal(out[0].id, 'y');
+});
+
+test('resultCountLabel total, tersaring, dan kosong', () => {
+  assert.equal(resultCountLabel(14, 14), '14 judul');
+  assert.equal(resultCountLabel(3, 14), '3 dari 14 judul');
+  assert.equal(resultCountLabel(0, 14), '0 dari 14 judul');
+  assert.equal(resultCountLabel(0, 0), '0 judul');
+});
+
+test('hasActiveFilters hanya true bila ada filter non-bawaan', () => {
+  assert.equal(hasActiveFilters({}), false);
+  assert.equal(hasActiveFilters({ query: '' }), false);
+  assert.equal(hasActiveFilters({ status: 'selesai' }), true);
+  assert.equal(hasActiveFilters({ year: 2019 }), true);
+  assert.equal(hasActiveFilters({ minRating: 8 }), true);
 });

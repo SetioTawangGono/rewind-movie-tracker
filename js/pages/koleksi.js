@@ -1,5 +1,5 @@
 import { listTitles } from '../titles.js';
-import { filterTitles } from '../logic/filters.js';
+import { filterTitles, resultCountLabel, hasActiveFilters } from '../logic/filters.js';
 import { genreLabel } from '../logic/genres.js';
 import { gridHtml } from '../ui/grid.js';
 import { escapeHtml } from '../logic/escape.js';
@@ -35,39 +35,48 @@ export async function initKoleksi(main, redirect) {
       <a class="btn" href="tambah.html">+ Tambah judul</a>
     </div>
     <div class="stack">
-      <input class="input" id="q" type="search" placeholder="Cari judul..." aria-label="Cari judul">
-      <div class="chip-rail-wrap">
-        <span class="chip-rail-label">Status</span>
-        <div class="chip-rail" id="status" role="group" aria-label="Status">
-          <button class="filter-chip" type="button" data-status="" aria-pressed="true">Semua</button>
-          ${STATUS_OPTIONS.map(
-            ([value, label]) =>
-              `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="false">${escapeHtml(label)}</button>`
-          ).join('')}
+      <section class="filter-panel" aria-label="Filter koleksi">
+        <div class="filter-panel__top">
+          <div class="filter-search">
+            <svg class="filter-search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <input class="input" id="q" type="search" placeholder="Cari judul..." aria-label="Cari judul">
+          </div>
+          <select class="select" id="tahun" aria-label="Tahun"><option value="">Tahun</option></select>
+          <select class="select" id="rating-min" aria-label="Rating minimum">
+            <option value="">Rating min.</option>
+            ${options(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => [n, `${n}+`]))}
+          </select>
+          <button class="btn btn--ghost filter-reset" id="reset-filter" type="button" disabled>Reset filter</button>
         </div>
-      </div>
-      <div class="chip-rail-wrap">
-        <span class="chip-rail-label">Tipe</span>
-        <div class="chip-rail" id="type" role="group" aria-label="Tipe">
-          <button class="filter-chip" type="button" data-type="" aria-pressed="true">Semua</button>
-          <button class="filter-chip" type="button" data-type="film" aria-pressed="false">Film</button>
-          <button class="filter-chip" type="button" data-type="series" aria-pressed="false">Series</button>
+        <div class="filter-panel__row">
+          <div class="filter-group">
+            <span class="filter-group__label" aria-hidden="true">Status</span>
+            <div class="chip-rail" id="status" role="group" aria-label="Status">
+              <button class="filter-chip" type="button" data-status="" aria-pressed="true">Semua</button>
+              ${STATUS_OPTIONS.map(
+                ([value, label]) =>
+                  `<button class="filter-chip" type="button" data-status="${value}" aria-pressed="false">${escapeHtml(label)}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <span class="filter-divider" aria-hidden="true"></span>
+          <div class="filter-group">
+            <span class="filter-group__label" aria-hidden="true">Tipe</span>
+            <div class="chip-rail" id="type" role="group" aria-label="Tipe">
+              <button class="filter-chip" type="button" data-type="" aria-pressed="true">Semua</button>
+              <button class="filter-chip" type="button" data-type="film" aria-pressed="false">Film</button>
+              <button class="filter-chip" type="button" data-type="series" aria-pressed="false">Series</button>
+            </div>
+          </div>
+          <p class="filter-count" id="result-count" aria-live="polite"></p>
         </div>
-      </div>
-      <div class="chip-rail-wrap" id="genre-wrap" hidden>
-        <span class="chip-rail-label">Genre</span>
-        <div class="chip-rail" id="genre" role="group" aria-label="Genre">
-          <button class="filter-chip" type="button" data-genre="" aria-pressed="true">Semua genre</button>
+        <div class="filter-group filter-group--genre" id="genre-wrap" hidden>
+          <span class="filter-group__label" aria-hidden="true">Genre</span>
+          <div class="chip-rail chip-rail--genre" id="genre" role="group" aria-label="Genre">
+            <button class="filter-chip" type="button" data-genre="" aria-pressed="true">Semua genre</button>
+          </div>
         </div>
-      </div>
-      <div class="row koleksi-filters">
-        <select class="select" id="tahun" aria-label="Tahun"><option value="">Tahun</option></select>
-        <select class="select" id="rating-min" aria-label="Rating minimum">
-          <option value="">Rating minimum</option>
-          ${options(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => [n, `${n}+`]))}
-        </select>
-        <button class="btn btn--ghost" id="reset-filter" type="button">Reset filter</button>
-      </div>
+      </section>
       <div id="grid"></div>
     </div>
   `;
@@ -132,7 +141,15 @@ export async function initKoleksi(main, redirect) {
   }
 
   function render() {
-    const found = filterTitles(titles, readFilters());
+    const filters = readFilters();
+    const found = filterTitles(titles, filters);
+    const count = main.querySelector('#result-count');
+    if (count) {
+      const [head, ...rest] = resultCountLabel(found.length, titles.length).split(' ');
+      count.innerHTML = `<b>${escapeHtml(head)}</b>${rest.length ? ` ${escapeHtml(rest.join(' '))}` : ''}`;
+    }
+    const reset = main.querySelector('#reset-filter');
+    if (reset) reset.disabled = !hasActiveFilters(filters);
     grid.innerHTML = gridHtml(found, titles.length ? {
       title: 'Tidak ada yang cocok',
       text: 'Filter ini terlalu sempit buat arsipmu. Longgarkan satu chip, posternya balik lagi.',
