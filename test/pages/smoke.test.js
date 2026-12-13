@@ -128,3 +128,14 @@ test('one-file repo persis hasil generator, tanpa drift', () => {
     assert.ok(!/^export /m.test(onDisk), `${name} tanpa export`);
   }
 });
+
+test('smoke pratinjau mobile: chip platform wrap, konten modal tidak meluber', () => {
+  const css = readFileSync(new URL('../../css/components.css', import.meta.url), 'utf8');
+  // Akar overflow 13 Des: .row flex nowrap + empat chip platform
+  // min-content 415px membuat konten modal 464px di viewport 410px.
+  assert.match(css, /\.detail__platforms \{ flex-wrap: wrap; min-width: 0; max-width: 100%; \}/);
+  assert.match(css, /\.detail__platforms \.chip \{ max-width: 100%; overflow-wrap: anywhere; \}/);
+  assert.match(css, /\.preview__scroll \{ overflow-y: auto; overflow-x: clip;/);
+  assert.match(css, /\.preview__layout > \*, \.preview__panels > \*, \.preview__panel-stack > \* \{ min-width: 0; \}/);
+  assert.match(css, /\.preview__panels \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+});
