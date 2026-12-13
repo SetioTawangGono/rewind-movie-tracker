@@ -252,6 +252,11 @@
 .detail__avail[hidden] { display: none; }
 .detail__avail h2 { margin: 0; font-size: 20px; }
 .detail__avail .loading { padding: 0; }
+/* Chip platform wajib wrap: .row bawaan flex nowrap, min-content
+   empat chip (415px) membuat konten modal pratinjau 464px di
+   viewport 410px, modal bisa kegeser horizontal dan kiri terpotong. */
+.detail__platforms { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.detail__platforms .chip { max-width: 100%; overflow-wrap: anywhere; }
 
 /* --- Panel Skor Lengkap: catatan penilaian di tiket yang sama --- */
 .scores { width: 100%; border-top: 2px solid var(--ink); padding-top: var(--s3); }
@@ -1742,7 +1747,7 @@ button.rail-card__title:hover { color: var(--gold); }
   box-shadow: 0 40px 100px rgba(0,0,0,0.7);
   animation: preview-in var(--dur) var(--ease-out);
 }
-.preview__scroll { overflow-y: auto; max-height: inherit; overscroll-behavior: contain; }
+.preview__scroll { overflow-y: auto; overflow-x: clip; max-height: inherit; overscroll-behavior: contain; }
 .preview__close {
   position: absolute; top: var(--s3); right: var(--s3); z-index: 5;
   width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
@@ -1775,8 +1780,8 @@ button.rail-card__title:hover { color: var(--gold); }
 .preview__hero-body { min-width: 0; }
 .preview__hero-body h2 { font-size: clamp(34px, 5vw, 54px); line-height: 1.02; margin-bottom: var(--s2); }
 .preview__scores { margin-bottom: var(--s3); }
-.preview__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
-.preview__status { gap: var(--s2); }
+.preview__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); min-width: 0; max-width: 100%; }
+.preview__status { gap: var(--s2); min-width: 0; max-width: 100%; }
 .preview__archive { padding: 13px 26px; }
 .preview__owned {
   font-family: var(--font-mono); font-size: 12px; font-weight: 700;
@@ -1788,9 +1793,10 @@ button.rail-card__title:hover { color: var(--gold); }
    Tidak ada kolom kanan yang bisa kosong melompong. */
 .preview__layout {
   display: flex; flex-direction: column; gap: var(--s5);
-  padding: var(--s5);
+  padding: var(--s5); min-width: 0;
 }
-.preview__overview { font-size: 17px; line-height: 1.65; color: var(--ink-soft); margin: 0; }
+.preview__layout > *, .preview__panels > *, .preview__panel-stack > * { min-width: 0; }
+.preview__overview { font-size: 17px; line-height: 1.65; color: var(--ink-soft); margin: 0; overflow-wrap: break-word; }
 .preview__panels {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--s4); align-items: stretch;
@@ -1808,8 +1814,9 @@ button.rail-card__title:hover { color: var(--gold); }
   font-family: var(--font-mono); font-size: 11px; font-weight: 600;
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted);
 }
-.preview__meta-list dd { margin: 0; font-weight: 600; color: var(--text-warm); }
+.preview__meta-list dd { margin: 0; font-weight: 600; color: var(--text-warm); min-width: 0; overflow-wrap: break-word; }
 .preview__panels .scores { border-top: 1px solid var(--line); }
+.preview .cast-rail { min-width: 0; max-width: 100%; }
 .preview .cast-card { flex: 1 0 120px; max-width: 168px; }
 .preview .cast-card img, .preview .cast-card__initial { width: 100%; }
 .preview .trailer { width: 100%; }
@@ -1833,7 +1840,7 @@ button.rail-card__title:hover { color: var(--gold); }
   .preview__actions { grid-area: actions; }
   .preview__archive { width: 100%; }
   .preview__layout { padding: var(--s4); gap: var(--s4); }
-  .preview__panels { grid-template-columns: 1fr; }
+  .preview__panels { grid-template-columns: minmax(0, 1fr); }
   .preview .cast-card { flex-basis: 104px; max-width: 128px; }
   .preview__scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--s4); }
 }
@@ -1845,7 +1852,7 @@ button.rail-card__title:hover { color: var(--gold); }
 .toast-float { flex-wrap: wrap; justify-content: center; border-radius: 24px; text-align: center; }
 .share-preview {
   position: relative; width: min(440px, 100%); max-height: calc(100dvh - 2 * var(--s4));
-  overflow-y: auto; background: #0E0E10; border: 1px solid rgba(228,192,99,0.32);
+  overflow-y: auto; overflow-x: clip; background: #0E0E10; border: 1px solid rgba(228,192,99,0.32);
   border-radius: var(--radius-lg); padding: var(--s5);
   box-shadow: 0 40px 100px rgba(0,0,0,0.7);
   animation: preview-in var(--dur) var(--ease-out);
@@ -1856,10 +1863,10 @@ button.rail-card__title:hover { color: var(--gold); }
   margin: 0 auto var(--s4); border-radius: var(--radius);
   border: 1px solid rgba(228,192,99,0.4); background: var(--surface);
 }
-.share-preview__toggle { display: flex; }
-.share-preview__note { font-size: 13px; line-height: 1.55; }
+.share-preview__toggle { display: flex; min-width: 0; }
+.share-preview__note { font-size: 13px; line-height: 1.55; overflow-wrap: break-word; }
 .share-preview__actions { display: flex; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s4); }
-.share-preview__actions .btn { flex: 1; }
+.share-preview__actions .btn { flex: 1; min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .share-preview { animation: none; }
 }
